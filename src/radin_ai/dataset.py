@@ -22,7 +22,7 @@ SECRET_PATTERNS = [
 
 
 def validate_jsonl(path: str | Path, allowed_licenses: set[str] | None = None) -> dict:
-    allowed = allowed_licenses or ALLOWED_LICENSES
+    allowed = ALLOWED_LICENSES if allowed_licenses is None else allowed_licenses
     seen = set()
     license_counts = Counter()
     accepted = []
@@ -79,13 +79,26 @@ def build_corpus(input_path: str | Path, output_path: str | Path) -> dict:
         chunks.append("### User\n" + item["prompt"] + "\n### Assistant\n" +
                       item["completion"] + "\n<|end_example|>\n")
     output = Path(output_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n".join(chunks), encoding="utf-8")
     manifest = output.with_suffix(output.suffix + ".manifest.json")
-    manifest.write_text(
-        json.dumps({"records": manifest_records}, indent=2, ensure_ascii=False),
-        encoding="utf-8",
+    source = Path(input_path).resolve()
+    if output.resolve() == source or manifest.resolve() == source:
+        raise ValueError("Corpus output and manifest must not overwrite the source dataset")
+    if output.exists() or manifest.exists():
+        raise FileExistsError("Corpus output or provenance manifest already exists")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    manifest_text = json.dumps(
+        {"records": manifest_records}, indent=2, ensure_ascii=False
     )
+    temporary_output = output.with_name(output.name + ".tmp")
+    temporary_manifest = manifest.with_name(manifest.name + ".tmp")
+    try:
+        temporary_output.write_text("\n".join(chunks), encoding="utf-8")
+        temporary_manifest.write_text(manifest_text, encoding="utf-8")
+        temporary_manifest.replace(manifest)
+        temporary_output.replace(output)
+    finally:
+        temporary_output.unlink(missing_ok=True)
+        temporary_manifest.unlink(missing_ok=True)
     return {"records": len(chunks), "output": str(output), "manifest": str(manifest),
             "license_counts": report["license_counts"]}
 
