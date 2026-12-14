@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import tempfile
 from pathlib import Path
 
 import torch
@@ -65,10 +67,22 @@ def run_benchmark(checkpoint: str, dataset_path: str, max_new_tokens: int = 128,
     print(rendered)
     if report_path:
         target = Path(report_path)
+        protected_inputs = {Path(checkpoint).resolve(), Path(dataset_path).resolve()}
+        if target.resolve() in protected_inputs:
+            raise ValueError("Benchmark report must not overwrite its checkpoint or dataset")
+        if target.exists():
+            raise FileExistsError(f"Benchmark report already exists: {target}")
         target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(target.name + ".tmp")
-        temporary.write_text(rendered + "\n", encoding="utf-8")
-        temporary.replace(target)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
+        )
+        os.close(descriptor)
+        temporary = Path(temporary_name)
+        try:
+            temporary.write_text(rendered + "\n", encoding="utf-8")
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
     return report
 
 
