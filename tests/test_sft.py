@@ -37,3 +37,52 @@ def test_sft_training_smoke_saves_loadable_checkpoint(tmp_path):
     model, tokenizer = load_model(str(checkpoint), "cpu")
     assert model.config["vocab_size"] == 256
     assert tokenizer.decode(tokenizer.encode("RADIN")) == "RADIN"
+
+
+def test_sft_can_initialize_from_matching_pretrained_checkpoint(tmp_path):
+    import json
+    import torch
+    from radin_ai.model import TinyTransformer
+    from radin_ai.sft import train_sft
+
+    rows = [
+        {"prompt": f"Return number {i}.", "completion": f"def answer(): return {i}",
+         "source": "self-written test fixture", "license": "MIT"}
+        for i in range(4)
+    ]
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    config = {"vocab_size": 256, "width": 8, "heads": 2, "layers": 1,
+              "context": 96, "dropout": 0.1}
+    base = TinyTransformer(**config)
+    base_path = tmp_path / "base.pt"
+    torch.save({"config": base.config, "state_dict": base.state_dict(), "task": "pretraining"}, base_path)
+    output = tmp_path / "finetuned.pt"
+    train_sft(str(dataset), str(output), steps=1, context=96, batch_size=1,
+              width=8, heads=2, layers=1, learning_rate=1e-3,
+              init_checkpoint=str(base_path))
+    saved = torch.load(output, map_location="cpu", weights_only=True)
+    assert saved["task"] == "instruction_sft"
+    assert saved["initial_checkpoint_sha256"]
+
+
+def test_sft_rejects_mismatched_pretrained_checkpoint(tmp_path):
+    import json
+    import torch
+    from radin_ai.model import TinyTransformer
+    from radin_ai.sft import train_sft
+
+    rows = [
+        {"prompt": f"Return {i}.", "completion": f"print({i})",
+         "source": "self-written test fixture", "license": "MIT"}
+        for i in range(4)
+    ]
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    base = TinyTransformer(vocab_size=256, width=8, heads=2, layers=1, context=64)
+    base_path = tmp_path / "wrong.pt"
+    torch.save({"config": base.config, "state_dict": base.state_dict()}, base_path)
+    with pytest.raises(ValueError, match="configuration"):
+        train_sft(str(dataset), str(tmp_path / "out.pt"), steps=1, context=96,
+                  batch_size=1, width=8, heads=2, layers=1,
+                  init_checkpoint=str(base_path))
