@@ -1,0 +1,109 @@
+"""HTTP API for a hosted RADIN AI checkpoint.
+
+Set RADIN_CHECKPOINT to a trained checkpoint path before accepting chat requests.
+This API deliberately fails closed when no compatible checkpoint is available.
+"""
+from __future__ import annotations
+
+import os
+import threading
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from .cli import clean_chat_completion, fit_chat_prompt, load_model
+
+app = FastAPI(title="RADIN AI API", version="0.2.0")
+origins = [item.strip() for item in os.getenv("RADIN_ALLOWED_ORIGINS", "*").split(",") if item.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins or ["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+_model: Any = None
+_tokenizer: Any = None
+_model_error: str | None = None
+_lock = threading.Lock()
+
+
+class Turn(BaseModel):
+    user: str = Field(min_length=1, max_length=4000)
+    assistant: str = Field(max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[Turn] = Field(default_factory=list, max_length=12)
+    max_new_tokens: int = Field(default=160, ge=1, le=512)
+    temperature: float = Field(default=0.7, ge=0.0, le=1.5)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    model: str
+    local_checkpoint: bool
+
+
+def _load() -> None:
+    global _model, _tokenizer, _model_error
+    checkpoint = os.getenv("RADIN_CHECKPOINT", "").strip()
+    if not checkpoint:
+        _model_error = "RADIN_CHECKPOINT is not configured; upload a trained checkpoint."
+        return
+    if not Path(checkpoint).is_file():
+        _model_error = "Configured RADIN checkpoint file does not exist."
+        return
+    try:
+        import torch
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        _model, _tokenizer = load_model(checkpoint, device)
+        _model_error = None
+    except Exception as exc:
+        _model_error = f"Checkpoint could not be loaded: {type(exc).__name__}"
+
+
+@app.on_event("startup")
+def startup() -> None:
+    _load()
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"name": "RADIN AI", "status": "online", "docs": "/docs"}
+
+
+@app.get("/health")
+def health() -> dict[str, str | bool]:
+    return {
+        "status": "ready" if _model is not None else "setup_required",
+        "model_loaded": _model is not None,
+        "message": "Model ready." if _model is not None else (_model_error or "Model unavailable."),
+    }
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest) -> ChatResponse:
+    if _model is None or _tokenizer is None:
+        raise HTTPException(status_code=503, detail=_model_error or "Model is not ready.")
+    import torch
+
+    with _lock, torch.inference_mode():
+        history = [(turn.user, turn.assistant) for turn in request.history]
+        ids = fit_chat_prompt(history, request.message, _tokenizer, _model.config["context"])
+        device = next(_model.parameters()).device
+        tokens = torch.tensor([ids], dtype=torch.long, device=device)
+        output = _model.generate(
+            tokens,
+            max_new_tokens=request.max_new_tokens,
+            temperature=request.temperature,
+            top_k=40 if request.temperature > 0 else None,
+        )
+        generated = output[0].tolist()[len(ids):]
+        reply = clean_chat_completion(_tokenizer.decode(generated))
+    return ChatResponse(reply=reply, model="RADIN-Transformer", local_checkpoint=True)
