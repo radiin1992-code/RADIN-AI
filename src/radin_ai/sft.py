@@ -54,6 +54,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         raise ValueError("Choose either --resume or --init-checkpoint, not both")
     if init_checkpoint and Path(init_checkpoint).resolve() == Path(output_path).resolve():
         raise ValueError("SFT output must not overwrite the pretrained input checkpoint")
+    if Path(output_path).exists() and not resume:
+        raise FileExistsError("SFT output already exists; choose a new path or use --resume")
     report = validate_jsonl(data_path)
     if report["errors"]:
         raise ValueError("Dataset rejected: " + "; ".join(report["errors"][:8]))
