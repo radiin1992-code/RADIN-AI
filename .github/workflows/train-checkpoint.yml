@@ -1,0 +1,142 @@
+name: Train RADIN Checkpoint
+
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_path:
+        description: "Path to a reviewed, provenance-complete JSONL dataset in the repository"
+        required: true
+        default: "data/curated.jsonl"
+        type: string
+      pretrain_steps:
+        description: "CPU pretraining steps (experimental model only)"
+        required: true
+        default: "500"
+        type: string
+      sft_steps:
+        description: "CPU instruction fine-tuning steps"
+        required: true
+        default: "300"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radin-checkpoint-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Validate inputs and dataset presence
+        env:
+          DATASET_PATH: ${{ inputs.dataset_path }}
+          PRETRAIN_STEPS: ${{ inputs.pretrain_steps }}
+          SFT_STEPS: ${{ inputs.sft_steps }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          for name in ("PRETRAIN_STEPS", "SFT_STEPS"):
+              value = os.environ[name]
+              if not value.isdigit() or not 1 <= int(value) <= 20000:
+                  raise SystemExit(f"{name} must be an integer from 1 to 20000")
+          path = Path(os.environ["DATASET_PATH"])
+          if not path.is_file() or path.suffix.lower() != ".jsonl":
+              raise SystemExit(f"Dataset not found or not JSONL: {path}. Add a reviewed dataset to the repository first.")
+          if path.is_symlink():
+              raise SystemExit("Dataset path must not be a symlink.")
+          PY
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.1"
+          pip install -e . --no-deps
+      - name: Validate provenance and build training corpus
+        env:
+          DATASET_PATH: ${{ inputs.dataset_path }}
+        run: |
+          mkdir -p build-data checkpoints
+          radin-data "$DATASET_PATH" --build build-data/corpus.txt
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from radin_ai.dataset import validate_jsonl
+          p = Path(os.environ["DATASET_PATH"])
+          report = validate_jsonl(p)
+          if report["errors"]:
+              raise SystemExit("Rejected dataset rows: " + "; ".join(report["errors"][:10]))
+          if len(report["accepted"]) < 2:
+              raise SystemExit("At least two accepted instruction records are required.")
+          if p.resolve() in (Path("data/sample_instructions.jsonl").resolve(),):
+              raise SystemExit("The tiny smoke-test dataset is not allowed for a model training release.")
+          print(f"Accepted {len(report['accepted'])} records; license counts: {report['license_counts']}")
+          PY
+      - name: Pretrain experimental base model
+        env:
+          STEPS: ${{ inputs.pretrain_steps }}
+        run: |
+          python -m radin_ai.train --text build-data/corpus.txt --out checkpoints/radin-base.pt --steps "$STEPS" --context 128 --batch-size 8 --width 64 --heads 4 --layers 2 --dropout 0.1 --tokenizer byte
+      - name: Instruction fine-tune
+        env:
+          STEPS: ${{ inputs.sft_steps }}
+          DATASET_PATH: ${{ inputs.dataset_path }}
+        run: |
+          python -m radin_ai.sft --data "$DATASET_PATH" --out checkpoints/radin.pt --steps "$STEPS" --context 128 --batch-size 4 --width 64 --heads 4 --layers 2 --init-checkpoint checkpoints/radin-base.pt
+      - name: Verify checkpoint and tokenizer pair
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          import torch
+          from radin_ai.cli import load_model
+          checkpoint = Path("checkpoints/radin.pt")
+          vocab = checkpoint.with_suffix(".vocab.json")
+          if not checkpoint.is_file() or not vocab.is_file():
+              raise SystemExit("Checkpoint or vocabulary sidecar is missing.")
+          payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+          expected = payload.get("tokenizer_sha256")
+          actual = hashlib.sha256(vocab.read_bytes()).hexdigest()
+          if not expected or expected != actual:
+              raise SystemExit("Checkpoint/tokenizer fingerprint mismatch.")
+          model, tokenizer = load_model(str(checkpoint), "cpu")
+          print(json.dumps({
+              "checkpoint_bytes": checkpoint.stat().st_size,
+              "vocabulary_bytes": vocab.stat().st_size,
+              "config": model.config,
+              "training_steps": payload.get("step"),
+              "task": payload.get("task"),
+              "checkpoint_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+              "vocabulary_sha256": actual,
+          }, indent=2))
+          PY
+      - name: Package model, tokenizer, and provenance
+        run: |
+          cp build-data/corpus.txt.manifest.json checkpoints/training-provenance.json
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          files = [Path("checkpoints/radin.pt"), Path("checkpoints/radin.vocab.json"),
+                   Path("checkpoints/training-provenance.json")]
+          manifest = {p.name: {"sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                               "bytes": p.stat().st_size} for p in files}
+          Path("checkpoints/SHA256SUMS.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RADIN-trained-checkpoint
+          path: |
+            checkpoints/radin.pt
+            checkpoints/radin.vocab.json
+            checkpoints/training-provenance.json
+            checkpoints/SHA256SUMS.json
+          if-no-files-found: error
+          retention-days: 14
