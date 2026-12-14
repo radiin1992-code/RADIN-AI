@@ -66,3 +66,15 @@ python -m radin_ai.train --text data/curated-corpus.txt --out checkpoints/coding
 ```
 
 The corpus builder refuses to proceed if any row is rejected. Never place private code, credentials, personal data, or material without a clear right to use it in a training dataset.
+
+
+## Local project inspection
+
+The CLI can inventory supported source files and retrieve bounded, line-numbered context relevant to a task. These commands are read-only:
+
+```bash
+radin project files --root /path/to/project
+radin project context --root /path/to/project --query "authentication login session"
+```
+
+This is the project-context layer for a future coding agent. It does not execute project commands or apply generated patches.
