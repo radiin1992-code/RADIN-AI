@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import math
 from pathlib import Path
 
@@ -18,6 +19,13 @@ def load_model(checkpoint: str, device: str):
     payload = torch.load(path, map_location=device, weights_only=True)
     vocab_path = path.with_suffix(".vocab.json")
     tokenizer = load_tokenizer(vocab_path)
+    expected_tokenizer_hash = payload.get("tokenizer_sha256")
+    if expected_tokenizer_hash:
+        actual_tokenizer_hash = hashlib.sha256(vocab_path.read_bytes()).hexdigest()
+        if actual_tokenizer_hash != expected_tokenizer_hash:
+            raise ValueError("Tokenizer file does not match the checkpoint fingerprint")
+    if len(tokenizer.vocabulary) != payload["config"]["vocab_size"]:
+        raise ValueError("Tokenizer vocabulary size does not match the checkpoint")
     model = TinyTransformer(**payload["config"]).to(device)
     model.load_state_dict(payload["state_dict"])
     model.eval()
