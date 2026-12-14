@@ -53,3 +53,61 @@ def propose_patch(relative_path: str, old_text: str, new_text: str) -> str:
         fromfile=f"a/{relative_path}",
         tofile=f"b/{relative_path}",
     ))
+
+
+def search_project(root: str | Path, query: str, max_results: int = 20) -> list[dict]:
+    """Rank matching source lines for focused project context retrieval."""
+    terms = [term.casefold() for term in query.split() if term.strip()]
+    if not terms:
+        return []
+    if max_results < 1:
+        raise ValueError("max_results must be positive")
+    results = []
+    for relative in list_project_files(root):
+        try:
+            content = read_project_file(root, relative)
+        except (OSError, UnicodeError, ValueError):
+            continue
+        for line_number, line in enumerate(content.splitlines(), start=1):
+            lowered = line.casefold()
+            score = sum(lowered.count(term) for term in terms)
+            if score:
+                results.append({
+                    "path": relative,
+                    "line": line_number,
+                    "score": score,
+                    "text": line[:500],
+                })
+    results.sort(key=lambda item: (-item["score"], item["path"], item["line"]))
+    return results[:max_results]
+
+
+def build_project_context(root: str | Path, query: str, max_files: int = 8,
+                          max_chars: int = 24000) -> str:
+    """Build bounded, line-numbered context from the most relevant project files."""
+    if max_files < 1 or max_chars < 1:
+        raise ValueError("Context limits must be positive")
+    matches = search_project(root, query, max_results=max_files * 8)
+    selected = []
+    seen = set()
+    for match in matches:
+        if match["path"] not in seen:
+            selected.append(match["path"])
+            seen.add(match["path"])
+        if len(selected) >= max_files:
+            break
+    sections = []
+    remaining = max_chars
+    for relative in selected:
+        content = read_project_file(root, relative)
+        numbered = "\\n".join(
+            f"{index}: {line}" for index, line in enumerate(content.splitlines(), start=1)
+        )
+        section = f"### {relative}\\n{numbered}\\n"
+        if len(section) > remaining:
+            section = section[:remaining]
+        sections.append(section)
+        remaining -= len(section)
+        if remaining <= 0:
+            break
+    return "\\n".join(sections)
