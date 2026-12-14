@@ -24,7 +24,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: radin-checkpoint-training
@@ -141,3 +141,17 @@ jobs:
             checkpoints/SHA256SUMS.json
           if-no-files-found: error
           retention-days: 14
+      - name: Publish verified experimental model release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: radin-experimental
+          name: RADIN Experimental Checkpoint
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            checkpoints/radin.pt
+            checkpoints/radin.vocab.json
+            checkpoints/training-provenance.json
+            checkpoints/SHA256SUMS.json
