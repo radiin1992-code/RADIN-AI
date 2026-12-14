@@ -7,3 +7,10 @@ checkpoints/
 *.pth
 *.safetensors
 .DS_Store
+
+*.vocab.json
+*.tmp
+data/private*/
+data/curated*/
+data/training*/
+data/evaluation/
