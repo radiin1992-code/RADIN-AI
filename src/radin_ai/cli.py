@@ -9,7 +9,7 @@ import torch
 
 from .model import TinyTransformer
 from .tokenizer import load_tokenizer
-from .workspace import build_project_context, list_project_files
+from .workspace import build_project_context, list_project_files, propose_file_change
 
 
 def load_model(checkpoint: str, device: str):
@@ -62,6 +62,10 @@ def main():
     context_parser.add_argument("--query", required=True)
     context_parser.add_argument("--max-files", type=int, default=8)
     context_parser.add_argument("--max-chars", type=int, default=24000)
+    diff_parser = project_sub.add_parser("diff", help="Create a review-only diff from a replacement text file")
+    diff_parser.add_argument("--root", default=".")
+    diff_parser.add_argument("--path", required=True, help="Existing project-relative file")
+    diff_parser.add_argument("--replacement", required=True, help="Path to replacement UTF-8 text")
 
     args = parser.parse_args()
     if args.command == "chat":
@@ -71,6 +75,10 @@ def main():
             print(path)
     elif args.command == "project" and args.project_command == "context":
         print(build_project_context(args.root, args.query, args.max_files, args.max_chars))
+    elif args.command == "project" and args.project_command == "diff":
+        replacement = Path(args.replacement).read_text(encoding="utf-8")
+        patch = propose_file_change(args.root, args.path, replacement)
+        print(patch, end="")
 
 
 if __name__ == "__main__":
