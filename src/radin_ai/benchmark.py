@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import torch
@@ -17,8 +18,8 @@ def normalize_answer(value: str) -> str:
 @torch.no_grad()
 def run_benchmark(checkpoint: str, dataset_path: str, max_new_tokens: int = 128,
                   temperature: float = 0.0, report_path: str | None = None) -> dict:
-    if max_new_tokens < 1 or temperature < 0:
-        raise ValueError("max_new_tokens must be positive and temperature non-negative")
+    if max_new_tokens < 1 or not math.isfinite(temperature) or temperature < 0:
+        raise ValueError("max_new_tokens must be positive and temperature finite and non-negative")
     records = []
     for line_no, line in enumerate(Path(dataset_path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
