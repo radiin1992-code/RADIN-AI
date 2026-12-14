@@ -21,7 +21,7 @@ class MainActivity : Activity() {
     private lateinit var sendButton: Button
     private var isSending = false
     private val history = JSONArray()
-    private var apiBase = ""
+    private var apiBase = "https://radin-ai-api-aebt.onrender.com"
     private lateinit var serverInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
