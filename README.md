@@ -11,9 +11,10 @@ An independent, local-first AI coding-assistant research project. Runtime infere
 - Configurable training, train/validation loss reporting, checkpoint resume, and corpus fingerprint checks.
 - Local checkpoint inference through a terminal chat command.
 - Checkpoint evaluation using loss and perplexity.
+- Local JSONL prompt/reference generation benchmark with saved, explicitly limited exact-match reports.
 - JSONL dataset validation for provenance, allowlisted licenses, duplicates, malformed records, and common exposed-secret patterns.
 - Corpus export with a companion source/license/hash manifest.
-- Read-only project file inventory, ranked source search, bounded context retrieval, and review-only diff proposals.
+- Read-only project file inventory, ranked source search, bounded context retrieval, and review-only diff proposals, with traversal, symlink, secret-path, and size-limit protections.
 - GitHub Actions test workflow.
 
 ## Quick start
