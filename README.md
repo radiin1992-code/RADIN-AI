@@ -59,6 +59,7 @@ The builder refuses to proceed if any row is rejected and writes a companion pro
 ```bash
 radin project files --root /path/to/project
 radin project context --root /path/to/project --query "authentication login session"
+radin project diff --root /path/to/project --path src/app.py --replacement /tmp/app.py
 ```
 
 These commands are read-only. The workspace can propose unified diffs for review, but it does not apply generated patches or execute project commands.
