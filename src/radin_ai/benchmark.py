@@ -36,6 +36,15 @@ def run_benchmark(checkpoint: str, dataset_path: str, max_new_tokens: int = 128,
     if not records:
         raise ValueError("Benchmark dataset is empty")
 
+    target = None
+    if report_path:
+        target = Path(report_path)
+        protected_inputs = {Path(checkpoint).resolve(), Path(dataset_path).resolve()}
+        if target.resolve() in protected_inputs:
+            raise ValueError("Benchmark report must not overwrite its checkpoint or dataset")
+        if target.exists():
+            raise FileExistsError(f"Benchmark report already exists: {target}")
+
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, tokenizer = load_model(checkpoint, device)
     results = []
@@ -65,13 +74,7 @@ def run_benchmark(checkpoint: str, dataset_path: str, max_new_tokens: int = 128,
     }
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     print(rendered)
-    if report_path:
-        target = Path(report_path)
-        protected_inputs = {Path(checkpoint).resolve(), Path(dataset_path).resolve()}
-        if target.resolve() in protected_inputs:
-            raise ValueError("Benchmark report must not overwrite its checkpoint or dataset")
-        if target.exists():
-            raise FileExistsError(f"Benchmark report already exists: {target}")
+    if target is not None:
         target.parent.mkdir(parents=True, exist_ok=True)
         descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
