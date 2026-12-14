@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 from .workspace import list_project_files, read_project_file
@@ -18,7 +19,13 @@ DANGEROUS_CALLS = {
     "pickle.loads": ("high", "Unpickling untrusted data can execute code."),
     "yaml.load": ("high", "Unsafe YAML loaders can construct arbitrary Python objects."),
 }
-SECRET_MARKERS = ("ghp_", "github_pat_", "AKIA", "-----BEGIN PRIVATE KEY-----", "sk-")
+SECRET_PATTERNS = (
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+)
 
 
 def _dotted_name(node: ast.AST) -> str | None:
@@ -62,15 +69,12 @@ def review_python_source(source: str, path: str = "<memory>") -> list[dict]:
                 })
 
     for line_number, line in enumerate(source.splitlines(), 1):
-        lowered = line.casefold()
-        for marker in SECRET_MARKERS:
-            if marker.casefold() in lowered and not line.lstrip().startswith(("#", "*")):
+        if any(pattern.search(line) for pattern in SECRET_PATTERNS) and not line.lstrip().startswith(("#", "*")):
                 findings.append({
                     "path": path, "line": line_number, "severity": "high",
                     "rule": "secrets.possible_token",
                     "message": "Possible credential marker found; rotate exposed credentials and remove them from history.",
                 })
-                break
     return sorted(findings, key=lambda item: (item["line"], item["rule"]))
 
 
