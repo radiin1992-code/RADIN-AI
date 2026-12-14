@@ -100,14 +100,14 @@ def build_project_context(root: str | Path, query: str, max_files: int = 8,
     remaining = max_chars
     for relative in selected:
         content = read_project_file(root, relative)
-        numbered = "\\n".join(
+        numbered = "\n".join(
             f"{index}: {line}" for index, line in enumerate(content.splitlines(), start=1)
         )
-        section = f"### {relative}\\n{numbered}\\n"
+        section = f"### {relative}\n{numbered}\n"
         if len(section) > remaining:
             section = section[:remaining]
         sections.append(section)
         remaining -= len(section)
         if remaining <= 0:
             break
-    return "\\n".join(sections)
+    return "\n".join(sections)
