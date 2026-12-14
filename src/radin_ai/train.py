@@ -74,7 +74,7 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
         if "torch_rng_state" in saved:
             torch.set_rng_state(saved["torch_rng_state"].cpu())
         if torch.cuda.is_available() and saved.get("cuda_rng_states"):
-            torch.cuda.set_rng_state_all(saved["cuda_rng_states"])
+            torch.cuda.set_rng_state_all([state.cpu() for state in saved["cuda_rng_states"]])
         if tokenizer.kind != tokenizer_kind:
             raise ValueError("Tokenizer type differs from saved checkpoint")
         if tokenizer_kind == "char" and tokenizer.vocabulary != CharTokenizer.from_text(text).vocabulary:
