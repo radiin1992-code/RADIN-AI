@@ -51,7 +51,7 @@ def test_sft_can_initialize_from_matching_pretrained_checkpoint(tmp_path):
         for i in range(4)
     ]
     dataset = tmp_path / "train.jsonl"
-    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     config = {"vocab_size": 256, "width": 8, "heads": 2, "layers": 1,
               "context": 96, "dropout": 0.1}
     base = TinyTransformer(**config)
@@ -78,7 +78,7 @@ def test_sft_rejects_mismatched_pretrained_checkpoint(tmp_path):
         for i in range(4)
     ]
     dataset = tmp_path / "train.jsonl"
-    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     base = TinyTransformer(vocab_size=256, width=8, heads=2, layers=1, context=64)
     base_path = tmp_path / "wrong.pt"
     torch.save({"config": base.config, "state_dict": base.state_dict()}, base_path)
