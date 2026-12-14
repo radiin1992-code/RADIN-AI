@@ -82,3 +82,12 @@ def test_benchmark_report_refuses_to_overwrite_existing_file(tmp_path, monkeypat
     with pytest.raises(FileExistsError, match="already exists"):
         run_benchmark("unused.pt", str(data), max_new_tokens=1, report_path=str(target))
     assert target.read_text(encoding="utf-8") == "keep this"
+
+
+
+def test_benchmark_rejects_non_integer_token_limit(tmp_path):
+    data = tmp_path / "bench.jsonl"
+    data.write_text(json.dumps({"prompt": "hello", "reference": "world"}) + "\n",
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="positive integer"):
+        run_benchmark("unused.pt", str(data), max_new_tokens=1.5)
