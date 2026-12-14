@@ -42,6 +42,14 @@ def test_chat_prompt_discards_old_turns_before_truncating_current_request():
     assert len(ids) < 128
 
 
+def test_fitting_chat_prompt_does_not_mutate_saved_history():
+    tokenizer = ByteTokenizer()
+    history = [("old question " * 8, "old answer " * 8), ("recent", "response")]
+    original = list(history)
+    fit_chat_prompt(history, "current request", tokenizer, context=128)
+    assert history == original
+
+
 
 def test_cli_rejects_non_finite_temperature(monkeypatch):
     import pytest
