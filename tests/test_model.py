@@ -178,3 +178,25 @@ def test_byte_tokenizer_rejects_out_of_range_and_non_integer_ids():
     for invalid in ([256], [-1], [1.5], [True]):
         with pytest.raises(ValueError, match="outside"):
             tokenizer.decode(invalid)
+
+
+
+def test_model_rejects_non_integer_and_out_of_vocabulary_tokens():
+    import pytest
+    model = TinyTransformer(vocab_size=12, width=8, heads=2, layers=1, context=16)
+    with pytest.raises(ValueError, match="integer dtype"):
+        model(torch.tensor([[1.0, 2.0]]))
+    with pytest.raises(ValueError, match="outside"):
+        model(torch.tensor([[1, 12]]))
+    with pytest.raises(ValueError, match="outside"):
+        model.generate(torch.tensor([[-1, 2]]))
+
+
+def test_generation_rejects_non_integer_sampling_limits():
+    import pytest
+    model = TinyTransformer(vocab_size=12, width=8, heads=2, layers=1, context=16)
+    prompt = torch.tensor([[1, 2]])
+    with pytest.raises(ValueError, match="max_new_tokens"):
+        model.generate(prompt, max_new_tokens=1.5)
+    with pytest.raises(ValueError, match="top_k"):
+        model.generate(prompt, top_k=1.5)
