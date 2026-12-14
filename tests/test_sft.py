@@ -155,7 +155,7 @@ def test_sft_refuses_to_overwrite_existing_output_without_resume(tmp_path):
         for i in range(4)
     ]
     dataset = tmp_path / "train.jsonl"
-    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     output = tmp_path / "existing.pt"
     output.write_bytes(b"keep this checkpoint")
     with pytest.raises(FileExistsError, match="already exists"):
