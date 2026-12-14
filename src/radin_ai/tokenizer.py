@@ -1,6 +1,8 @@
 """Tokenizers used by RADIN AI experiments."""
 from __future__ import annotations
 import json
+import os
+import tempfile
 from pathlib import Path
 
 class CharTokenizer:
@@ -29,10 +31,7 @@ class CharTokenizer:
             raise ValueError("Token ID is outside the character vocabulary")
         return "".join(self.vocabulary[i] for i in ids)
     def save(self, path: str | Path) -> None:
-        target = Path(path)
-        temporary = target.with_name(target.name + ".tmp")
-        temporary.write_text(json.dumps(self.vocabulary, ensure_ascii=False), encoding="utf-8")
-        temporary.replace(target)
+        _atomic_write_json(Path(path), self.vocabulary)
 
 class ByteTokenizer:
     """UTF-8 byte tokenizer with a fixed 256-token vocabulary."""
@@ -46,10 +45,20 @@ class ByteTokenizer:
             raise ValueError("Token ID is outside the byte vocabulary")
         return bytes(ids).decode("utf-8", errors="replace")
     def save(self, path: str | Path) -> None:
-        target = Path(path)
-        temporary = target.with_name(target.name + ".tmp")
-        temporary.write_text(json.dumps({"type": "byte", "vocab_size": 256}), encoding="utf-8")
-        temporary.replace(target)
+        _atomic_write_json(Path(path), {"type": "byte", "vocab_size": 256})
+
+def _atomic_write_json(target: Path, value) -> None:
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{target.name}.", suffix=".tmp", dir=target.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(value, stream, ensure_ascii=False)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
 
 def load_tokenizer(path: str | Path):
     try:
