@@ -110,3 +110,34 @@ def test_workspace_blocks_symlink_patch_targets(tmp_path: Path):
     with pytest.raises(ValueError, match="Symbolic-link"):
         apply_file_change(tmp_path, "linked.py", "safe = False\n", digest, confirmed=True)
     assert outside.read_text(encoding="utf-8") == "safe = True\n"
+
+
+
+def test_workspace_blocks_symlink_alias_to_sensitive_file(tmp_path: Path):
+    from radin_ai.workspace import read_project_file
+
+    secret = tmp_path / "credentials.json"
+    secret.write_text('{"api_key":"private"}', encoding="utf-8")
+    alias = tmp_path / "notes.txt"
+    try:
+        alias.symlink_to(secret)
+    except OSError:
+        pytest.skip("symlinks are unavailable")
+    assert "notes.txt" not in list_project_files(tmp_path)
+    with pytest.raises(ValueError, match="Symbolic-link|Sensitive"):
+        read_project_file(tmp_path, "notes.txt")
+
+
+def test_workspace_blocks_intermediate_symlink_directory(tmp_path: Path):
+    from radin_ai.workspace import read_project_file
+
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "module.py").write_text("private = True", encoding="utf-8")
+    alias = tmp_path / "alias"
+    try:
+        alias.symlink_to(real, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks are unavailable")
+    with pytest.raises(ValueError, match="Symbolic-link"):
+        read_project_file(tmp_path, "alias/module.py")
