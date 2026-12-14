@@ -52,3 +52,41 @@ def test_cli_rejects_non_finite_temperature(monkeypatch):
     ])
     with pytest.raises(SystemExit):
         main()
+
+
+
+def test_load_model_rejects_tokenizer_file_mismatch(tmp_path):
+    import pytest
+    import torch
+    from radin_ai.cli import load_model
+    from radin_ai.model import TinyTransformer
+
+    checkpoint = tmp_path / "model.pt"
+    tokenizer = ByteTokenizer()
+    model = TinyTransformer(vocab_size=256, width=8, heads=2, layers=1,
+                            context=16, dropout=0)
+    torch.save({
+        "config": model.config,
+        "state_dict": model.state_dict(),
+        "tokenizer_sha256": "0" * 64,
+    }, checkpoint)
+    tokenizer.save(checkpoint.with_suffix(".vocab.json"))
+    with pytest.raises(ValueError, match="fingerprint"):
+        load_model(str(checkpoint), "cpu")
+
+
+def test_load_model_rejects_tokenizer_vocabulary_size_mismatch(tmp_path):
+    import json
+    import pytest
+    import torch
+    from radin_ai.cli import load_model
+    from radin_ai.model import TinyTransformer
+
+    checkpoint = tmp_path / "model.pt"
+    model = TinyTransformer(vocab_size=256, width=8, heads=2, layers=1,
+                            context=16, dropout=0)
+    torch.save({"config": model.config, "state_dict": model.state_dict()}, checkpoint)
+    checkpoint.with_suffix(".vocab.json").write_text(json.dumps(["a", "b"]),
+                                                       encoding="utf-8")
+    with pytest.raises(ValueError, match="vocabulary size"):
+        load_model(str(checkpoint), "cpu")
