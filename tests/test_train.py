@@ -39,3 +39,17 @@ def test_pretraining_resume_rejects_modified_tokenizer_sidecar(tmp_path):
     vocab.write_text('{"type":"byte","vocab_size":255}', encoding="utf-8")
     with pytest.raises(ValueError, match="Tokenizer file"):
         train(str(corpus), str(checkpoint), resume=True, **kwargs)
+
+
+
+def test_pretraining_checkpoint_save_preserves_unrelated_temp_file(tmp_path):
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("A small repeated corpus for atomic checkpoint writing. " * 8,
+                      encoding="utf-8")
+    checkpoint = tmp_path / "atomic.pt"
+    unrelated = tmp_path / "atomic.pt.tmp"
+    unrelated.write_text("do not touch", encoding="utf-8")
+    train(str(corpus), str(checkpoint), steps=1, context=8, batch_size=1,
+          width=8, heads=2, layers=1, dropout=0.0, eval_interval=1)
+    assert unrelated.read_text(encoding="utf-8") == "do not touch"
+    assert checkpoint.exists()
