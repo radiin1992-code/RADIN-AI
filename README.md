@@ -9,6 +9,7 @@ An independent, local-first AI coding-assistant research project. Runtime infere
 - Decoder-only Transformer implemented in PyTorch, with causal attention and top-k sampling.
 - UTF-8 byte tokenizer (default) and legacy character tokenizer.
 - Configurable training, train/validation loss reporting, checkpoint resume, and corpus fingerprint checks.
+- Supervised fine-tuning from matching pretrained checkpoints, prompt-masked completion loss, resumable SFT checkpoints, and overwrite protection.
 - Local checkpoint inference through a multi-turn terminal chat using the instruction fine-tuning prompt format, bounded conversation history, and clear/exit commands.
 - Checkpoint evaluation using loss and perplexity.
 - Local JSONL prompt/reference generation benchmark with saved, explicitly limited exact-match reports.
@@ -113,7 +114,7 @@ Applying requires the explicit `--confirm` flag and the exact SHA-256 of the rev
 2. [x] Byte tokenizer, validation metrics, resumable checkpoints.
 3. [x] Dataset provenance checks and manifest generation.
 4. [x] Read-only project indexing and bounded context retrieval.
-5. [ ] Curated coding dataset and instruction fine-tuning.
+5. [ ] Curated coding dataset; [x] baseline instruction fine-tuning with pretrained initialization and resume.
 6. [ ] Published coding, debugging, and repository-level benchmarks.
 7. [x] Approval-gated single-file patch application with backups and stale-file protection; [ ] isolated test execution.
 8. [ ] Quantized inference and Android-friendly interface.
