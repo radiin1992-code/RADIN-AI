@@ -39,3 +39,21 @@ def test_review_detects_credential_in_comment():
     source = "# leaked token ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456" + "\n"
     findings = review_python_source(source, "commented.py")
     assert any(item["rule"] == "secrets.possible_token" for item in findings)
+
+
+
+def test_review_resolves_imported_aliases_for_dangerous_calls():
+    source = (
+        "import subprocess as sp\n"
+        "from os import system as launch\n"
+        "from pickle import loads as decode\n"
+        "sp.run(command, shell=True)\n"
+        "launch(user_command)\n"
+        "decode(untrusted_data)\n"
+    )
+    findings = review_python_source(source, "aliases.py")
+    rules = {item["rule"] for item in findings}
+    assert "python.subprocess.run" in rules
+    assert "python.subprocess.shell_true" in rules
+    assert "python.os.system" in rules
+    assert "python.pickle.loads" in rules
