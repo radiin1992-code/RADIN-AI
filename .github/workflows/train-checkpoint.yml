@@ -1,6 +1,10 @@
 name: Train RADIN Checkpoint
 
 on:
+  push:
+    paths:
+      - 'data/curated.jsonl'
+      - '.github/workflows/train-checkpoint.yml'
   workflow_dispatch:
     inputs:
       dataset_path:
