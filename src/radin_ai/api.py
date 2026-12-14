@@ -10,6 +10,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -35,6 +36,9 @@ _model: Any = None
 _tokenizer: Any = None
 _model_error: str | None = None
 _lock = threading.Lock()
+_load_lock = threading.Lock()
+_last_load_attempt = 0.0
+_LOAD_RETRY_SECONDS = 30.0
 
 _RELEASE_BASE = "https://github.com/radiin1992-code/RADIN-AI/releases/download/radin-experimental"
 _MAX_CHECKPOINT_BYTES = 50 * 1024 * 1024
@@ -137,9 +141,27 @@ def _load() -> None:
         _model_error = f"Checkpoint setup failed: {type(exc).__name__}: {exc}"
 
 
+def _ensure_loaded() -> None:
+    """Retry a missing release download periodically without blocking every health poll."""
+    global _last_load_attempt
+    if _model is not None and _tokenizer is not None:
+        return
+    now = time.monotonic()
+    if now - _last_load_attempt < _LOAD_RETRY_SECONDS:
+        return
+    with _load_lock:
+        if _model is not None and _tokenizer is not None:
+            return
+        now = time.monotonic()
+        if now - _last_load_attempt < _LOAD_RETRY_SECONDS:
+            return
+        _last_load_attempt = now
+        _load()
+
+
 @app.on_event("startup")
 def startup() -> None:
-    _load()
+    _ensure_loaded()
 
 
 @app.get("/")
@@ -149,6 +171,7 @@ def root() -> dict[str, str]:
 
 @app.get("/health")
 def health() -> dict[str, str | bool]:
+    _ensure_loaded()
     return {
         "status": "ready" if _model is not None else "setup_required",
         "model_loaded": _model is not None,
@@ -158,6 +181,7 @@ def health() -> dict[str, str | bool]:
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
+    _ensure_loaded()
     if _model is None or _tokenizer is None:
         raise HTTPException(status_code=503, detail=_model_error or "Model is not ready.")
     import torch
