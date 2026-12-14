@@ -104,9 +104,11 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
             print(f"step {step}/{final_step} train_loss={metrics['train']:.4f} "
                   f"val_loss={metrics['validation']:.4f}")
 
+    temporary_checkpoint = out.with_name(out.name + ".tmp")
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed,
-                "corpus_sha256": corpus_fingerprint(text)}, out)
+                "corpus_sha256": corpus_fingerprint(text)}, temporary_checkpoint)
+    temporary_checkpoint.replace(out)
     tokenizer.save(vocab_path)
     print(f"Saved checkpoint: {out}")
     print(f"Saved vocabulary: {vocab_path}")
