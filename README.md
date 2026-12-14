@@ -32,7 +32,7 @@ radin chat --checkpoint checkpoints/radin-sft.pt --max-new-tokens 160 --temperat
 pytest
 ```
 
-The sample corpus is a tiny smoke-test dataset. The repository also includes 33 original curated instruction examples across Python, JavaScript, SQL, HTML, and CSS. These examples help exercise the pipeline but are far too small to create a capable assistant. They do not create a capable assistant. The quick-start SFT settings are deliberately tiny so they can be tested on a CPU; they are not useful model training settings.
+The sample corpus is a tiny smoke-test dataset. The repository also includes 43 original curated instruction examples across Python, JavaScript, SQL, HTML, and CSS. These examples help exercise the pipeline but are far too small to create a capable assistant. They do not create a capable assistant. The quick-start SFT settings are deliberately tiny so they can be tested on a CPU; they are not useful model training settings.
 
 ## Training and evaluation
 
@@ -147,7 +147,7 @@ Original source code: MIT. Model weights and training datasets require separate 
 
 ## Reproducible checkpoint training workflow
 
-A GitHub Actions workflow runs automatically when `data/curated.jsonl` or the training workflow changes. It can also be started manually at **Actions → Train RADIN Checkpoint → Run workflow**, where the dataset and step counts can be configured. The current repository includes 33 original instruction records with non-empty `prompt`, `completion`, `source`, and `license` fields. Only the repository's conservative license allowlist is accepted. Verify every source's actual terms and provenance yourself; an allowlisted identifier does not prove that a dataset is correctly licensed.
+A GitHub Actions workflow runs automatically when `data/curated.jsonl` or the training workflow changes. It can also be started manually at **Actions → Train RADIN Checkpoint → Run workflow**, where the dataset and step counts can be configured. The current repository includes 43 original instruction records with non-empty `prompt`, `completion`, `source`, and `license` fields. Only the repository's conservative license allowlist is accepted. Verify every source's actual terms and provenance yourself; an allowlisted identifier does not prove that a dataset is correctly licensed.
 
 The workflow rejects malformed rows, duplicates, common exposed-secret patterns, missing datasets, and the repository's tiny smoke-test instruction file. It then runs a small CPU pretraining pass, instruction fine-tunes the same architecture, checks that the checkpoint and tokenizer fingerprints match, and publishes a 14-day `RADIN-trained-checkpoint` artifact with SHA-256 metadata and a source/license manifest.
 
