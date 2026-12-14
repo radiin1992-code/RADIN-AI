@@ -29,15 +29,31 @@ SECRET_PATTERNS = (
 )
 
 
-def _dotted_name(node: ast.AST) -> str | None:
+def _dotted_name(node: ast.AST, aliases: dict[str, str] | None = None) -> str | None:
     parts = []
     while isinstance(node, ast.Attribute):
         parts.append(node.attr)
         node = node.value
     if isinstance(node, ast.Name):
-        parts.append(node.id)
+        root = (aliases or {}).get(node.id, node.id)
+        parts.append(root)
         return ".".join(reversed(parts))
     return None
+
+
+def _import_aliases(tree: ast.AST) -> dict[str, str]:
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                local_name = item.asname or item.name.split(".", 1)[0]
+                aliases[local_name] = item.name if item.asname else local_name
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for item in node.names:
+                if item.name == "*":
+                    continue
+                aliases[item.asname or item.name] = f"{node.module}.{item.name}"
+    return aliases
 
 
 def review_python_source(source: str, path: str = "<memory>") -> list[dict]:
@@ -50,9 +66,10 @@ def review_python_source(source: str, path: str = "<memory>") -> list[dict]:
             "rule": "python.syntax", "message": f"Python syntax error: {exc.msg}",
         }]
 
+    aliases = _import_aliases(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            name = _dotted_name(node.func)
+            name = _dotted_name(node.func, aliases)
             if name in DANGEROUS_CALLS:
                 severity, message = DANGEROUS_CALLS[name]
                 findings.append({
