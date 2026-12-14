@@ -109,7 +109,7 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         if "torch_rng_state" in saved:
             torch.set_rng_state(saved["torch_rng_state"].cpu())
         if torch.cuda.is_available() and saved.get("cuda_rng_states"):
-            torch.cuda.set_rng_state_all(saved["cuda_rng_states"])
+            torch.cuda.set_rng_state_all([state.cpu() for state in saved["cuda_rng_states"]])
 
     def sample_batch(pool):
         chosen = random.choices(pool, k=batch_size)
