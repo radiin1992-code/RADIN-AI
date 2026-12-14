@@ -36,6 +36,6 @@ def test_project_review_scans_python_files_only(tmp_path):
 
 
 def test_review_detects_credential_in_comment():
-    source = "# leaked token ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456" + "\\n"
+    source = "# leaked token ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456" + "\n"
     findings = review_python_source(source, "commented.py")
     assert any(item["rule"] == "secrets.possible_token" for item in findings)
