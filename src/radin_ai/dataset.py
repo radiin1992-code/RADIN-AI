@@ -48,7 +48,10 @@ def validate_jsonl(path: str | Path, allowed_licenses: set[str] | None = None) -
             errors.append(f"line {line_number}: license is not allowlisted: {license_id}")
             continue
         prompt, completion = item["prompt"].strip(), item["completion"].strip()
-        if any(pattern.search(prompt + "\n" + completion) for pattern in SECRET_PATTERNS):
+        searchable_metadata = "\n".join(
+            item[key] for key in ("prompt", "completion", "source", "license")
+        )
+        if any(pattern.search(searchable_metadata) for pattern in SECRET_PATTERNS):
             errors.append(f"line {line_number}: possible secret detected; record rejected")
             continue
         digest = (prompt, completion)
