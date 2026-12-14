@@ -97,3 +97,19 @@ def test_tokenizer_save_load_supports_both_formats(tmp_path):
     byte.save(byte_path)
     loaded = load_tokenizer(byte_path)
     assert loaded.decode(loaded.encode("سلام")) == "سلام"
+
+
+def test_model_rejects_invalid_dropout():
+    import pytest
+    with pytest.raises(ValueError, match="dropout"):
+        TinyTransformer(vocab_size=12, width=8, heads=2, layers=1, context=16, dropout=1.0)
+
+
+def test_generation_rejects_invalid_sampling_settings():
+    import pytest
+    model = TinyTransformer(vocab_size=12, width=8, heads=2, layers=1, context=16)
+    prompt = torch.tensor([[1, 2]])
+    with pytest.raises(ValueError, match="temperature"):
+        model.generate(prompt, temperature=float("nan"))
+    with pytest.raises(ValueError, match="top_k"):
+        model.generate(prompt, top_k=0)
