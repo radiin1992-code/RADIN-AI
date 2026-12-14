@@ -65,7 +65,7 @@ radin-data data/curated.jsonl --build data/curated-corpus.txt
 python -m radin_ai.train --text data/curated-corpus.txt --out checkpoints/coding.pt --steps 1000
 ```
 
-The corpus builder refuses to proceed if any row is rejected. Never place private code, credentials, personal data, or material without a clear right to use it in a training dataset.
+The corpus builder refuses to proceed if any row is rejected and writes a companion provenance manifest containing each source, license, and content hash. Never place private code, credentials, personal data, or material without a clear right to use it in a training dataset.
 
 
 ## Local project inspection
