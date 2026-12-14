@@ -200,3 +200,15 @@ def test_generation_rejects_non_integer_sampling_limits():
         model.generate(prompt, max_new_tokens=1.5)
     with pytest.raises(ValueError, match="top_k"):
         model.generate(prompt, top_k=1.5)
+
+
+
+def test_tokenizer_save_does_not_overwrite_predictable_temp_files(tmp_path):
+    from radin_ai.tokenizer import ByteTokenizer
+
+    target = tmp_path / "vocab.json"
+    old_temp = tmp_path / "vocab.json.tmp"
+    old_temp.write_text("keep this unrelated file", encoding="utf-8")
+    ByteTokenizer().save(target)
+    assert old_temp.read_text(encoding="utf-8") == "keep this unrelated file"
+    assert target.exists()
