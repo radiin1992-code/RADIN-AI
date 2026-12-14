@@ -124,7 +124,7 @@ def main():
     args = parser.parse_args()
     train(args.text, args.out, args.steps, args.context, args.batch_size,
           args.learning_rate, args.width, args.heads, args.layers, args.dropout,
-          args.seed, args.eval_interval, args.resume)
+          args.seed, args.eval_interval, args.resume, args.tokenizer)
 
 
 if __name__ == "__main__":
