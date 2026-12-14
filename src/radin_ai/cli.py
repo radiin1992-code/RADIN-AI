@@ -9,7 +9,7 @@ import torch
 
 from .model import TinyTransformer
 from .tokenizer import load_tokenizer
-from .workspace import build_project_context, list_project_files, propose_file_change
+from .workspace import apply_file_change, build_project_context, list_project_files, propose_file_change
 
 
 def load_model(checkpoint: str, device: str):
@@ -66,6 +66,12 @@ def main():
     diff_parser.add_argument("--root", default=".")
     diff_parser.add_argument("--path", required=True, help="Existing project-relative file")
     diff_parser.add_argument("--replacement", required=True, help="Path to replacement UTF-8 text")
+    apply_parser = project_sub.add_parser("apply", help="Apply a reviewed replacement with explicit confirmation")
+    apply_parser.add_argument("--root", default=".")
+    apply_parser.add_argument("--path", required=True)
+    apply_parser.add_argument("--replacement", required=True)
+    apply_parser.add_argument("--expected-sha256", required=True, help="SHA-256 of the file version reviewed")
+    apply_parser.add_argument("--confirm", action="store_true", help="Confirm this exact file replacement")
 
     args = parser.parse_args()
     if args.command == "chat":
@@ -79,6 +85,13 @@ def main():
         replacement = Path(args.replacement).read_text(encoding="utf-8")
         patch = propose_file_change(args.root, args.path, replacement)
         print(patch, end="")
+    elif args.command == "project" and args.project_command == "apply":
+        replacement = Path(args.replacement).read_text(encoding="utf-8")
+        result = apply_file_change(args.root, args.path, replacement,
+                                   args.expected_sha256, confirmed=args.confirm)
+        print(f"Applied: {result['path']}")
+        print(f"Backup: {result['backup']}")
+        print(f"New SHA-256: {result['new_sha256']}")
 
 
 if __name__ == "__main__":
