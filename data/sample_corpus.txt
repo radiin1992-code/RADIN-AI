@@ -1,0 +1,8 @@
+RADIN AI is an experimental language model project.
+A programmer writes code, runs tests, studies errors, and improves the program.
+Python is a programming language. JavaScript is used to build interactive websites.
+A function receives input and returns output. A test checks whether behavior is correct.
+When software fails, read the error message, reproduce the problem, and fix its cause.
+The transformer predicts the next token from the tokens that came before it.
+This small sample is only for checking that the training pipeline works.
+It is not a useful dataset for building a capable assistant.
