@@ -86,3 +86,27 @@ def test_workspace_rejects_invalid_limits(tmp_path: Path):
         list_project_files(tmp_path, limit=0)
     with pytest.raises(ValueError):
         read_project_file(tmp_path, "x.py", max_bytes=-1)
+
+
+def test_workspace_blocks_direct_secret_file_reads(tmp_path: Path):
+    secret = tmp_path / ".env.production.json"
+    secret.write_text('{"TOKEN":"do-not-read"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Sensitive"):
+        read_project_file(tmp_path, ".env.production.json")
+
+
+def test_workspace_blocks_symlink_patch_targets(tmp_path: Path):
+    from radin_ai.workspace import apply_file_change
+    import hashlib
+
+    outside = tmp_path.parent / "outside_target.py"
+    outside.write_text("safe = True\n", encoding="utf-8")
+    link = tmp_path / "linked.py"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks are unavailable")
+    digest = hashlib.sha256(outside.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="Symbolic-link"):
+        apply_file_change(tmp_path, "linked.py", "safe = False\n", digest, confirmed=True)
+    assert outside.read_text(encoding="utf-8") == "safe = True\n"
