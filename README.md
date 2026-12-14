@@ -35,3 +35,21 @@ Generated code is untrusted. RADIN must never silently run shell commands, insta
 
 ## License
 Original source code: MIT. Model weights and training datasets require separate provenance and license records.
+
+
+## Training controls
+
+The trainer defaults to a UTF-8 byte tokenizer, which can represent source code and multilingual text without unknown characters. The legacy character tokenizer remains available.
+
+```bash
+python -m radin_ai.train --text data/sample_corpus.txt --out checkpoints/radin.pt --steps 500 --tokenizer byte
+```
+
+Training reports training and validation loss. Continue an existing checkpoint with the same corpus and model settings by adding `--resume`.
+
+```bash
+python -m radin_ai.train --text data/sample_corpus.txt --out checkpoints/radin.pt --steps 500 --tokenizer byte --resume
+radin-eval --checkpoint checkpoints/radin.pt --text data/evaluation.txt
+```
+
+Perplexity is a language-model diagnostic, not a coding-quality score. The tiny example corpus only checks the pipeline; useful coding ability requires a large, diverse, legally usable dataset and careful benchmarks.
