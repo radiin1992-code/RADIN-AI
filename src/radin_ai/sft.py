@@ -46,7 +46,8 @@ def collate_batch(examples: list[tuple[list[int], list[int]]]) -> tuple[torch.Te
 
 def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int = 256,
               batch_size: int = 8, learning_rate: float = 1e-4, width: int = 128,
-              heads: int = 4, layers: int = 4, seed: int = 42):
+              heads: int = 4, layers: int = 4, seed: int = 42,
+              init_checkpoint: str | None = None):
     if steps < 1 or context < 16 or batch_size < 1 or learning_rate <= 0:
         raise ValueError("Invalid SFT training settings")
     report = validate_jsonl(data_path)
@@ -68,6 +69,14 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = TinyTransformer(vocab_size=256, width=width, heads=heads,
                             layers=layers, context=context, dropout=0.1).to(device)
+    if init_checkpoint:
+        initial = torch.load(init_checkpoint, map_location=device, weights_only=True)
+        if initial.get("config") != model.config:
+            raise ValueError("Initial checkpoint model configuration must exactly match SFT settings")
+        if initial.get("config", {}).get("vocab_size") != 256:
+            raise ValueError("Initial checkpoint must use the 256-token byte tokenizer")
+        model.load_state_dict(initial["state_dict"])
+        print(f"Initialized from pretrained checkpoint: {init_checkpoint}")
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
     def sample_batch(pool):
@@ -110,9 +119,11 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
     out.parent.mkdir(parents=True, exist_ok=True)
     temporary = out.with_name(out.name + ".tmp")
     corpus_hash = hashlib.sha256(Path(data_path).read_bytes()).hexdigest()
+    initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest() if init_checkpoint else None
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": steps,
-                "task": "instruction_sft", "corpus_sha256": corpus_hash}, temporary)
+                "task": "instruction_sft", "corpus_sha256": corpus_hash,
+                "initial_checkpoint_sha256": initial_hash}, temporary)
     temporary.replace(out)
     tokenizer.save(out.with_suffix(".vocab.json"))
     print(f"Saved SFT checkpoint: {out}")
@@ -131,9 +142,11 @@ def main():
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--init-checkpoint", help="Optional matching pretrained byte-tokenizer checkpoint")
     args = parser.parse_args()
     train_sft(args.data, args.out, args.steps, args.context, args.batch_size,
-              args.learning_rate, args.width, args.heads, args.layers, args.seed)
+              args.learning_rate, args.width, args.heads, args.layers, args.seed,
+              args.init_checkpoint)
 
 
 if __name__ == "__main__":
