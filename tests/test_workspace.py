@@ -45,3 +45,22 @@ def test_project_context_is_bounded_and_line_numbered(tmp_path):
     context = build_project_context(tmp_path, "greet", max_chars=2000)
     assert "main.py" in context
     assert "1: def greet" in context
+
+
+def test_propose_file_change_only_returns_diff(tmp_path: Path):
+    from radin_ai.workspace import propose_file_change
+
+    target = tmp_path / "module.py"
+    target.write_text("value = 1\\n", encoding="utf-8")
+    patch = propose_file_change(tmp_path, "module.py", "value = 2\\n")
+    assert "-value = 1" in patch
+    assert "+value = 2" in patch
+    assert target.read_text(encoding="utf-8") == "value = 1\\n"
+
+
+def test_propose_file_change_rejects_binary_text(tmp_path: Path):
+    from radin_ai.workspace import propose_file_change
+
+    (tmp_path / "module.py").write_text("value = 1", encoding="utf-8")
+    with pytest.raises(ValueError):
+        propose_file_change(tmp_path, "module.py", "bad\\x00content")
