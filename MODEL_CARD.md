@@ -21,7 +21,7 @@ It is not currently suitable for production coding assistance, security decision
 
 ## Training data
 
-The repository includes a tiny original smoke-test corpus and a small set of original instruction examples. These examples verify that the pipeline runs; they are not enough to teach general programming.
+The repository includes a tiny original smoke-test corpus and 33 original instruction examples in data/curated.jsonl. Their source is identified as 'Original RADIN AI authored training example' and the declared license field is MIT. These examples verify that the pipeline runs; they are not enough to teach general programming. No third-party code corpus is silently downloaded. Future additions must have verifiable source, license/terms, deduplication, and secret scanning before inclusion.
 
 External training data must be added by the project maintainer only after checking its exact license, terms, provenance, privacy implications, and permitted use. Each JSONL row must identify its source and license. Never include private repositories, credentials, personal information, or data without a clear right to use it.
 
