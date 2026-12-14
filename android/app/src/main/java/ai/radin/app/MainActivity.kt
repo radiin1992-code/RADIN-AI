@@ -18,14 +18,16 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var status: TextView
     private val history = JSONArray()
-    private val apiBase = "https://radin-ai-api-aebt.onrender.com"
+    private var apiBase = ""
+    private lateinit var serverInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(12, 18, 30)
         window.navigationBarColor = Color.rgb(12, 18, 30)
+        apiBase = getSharedPreferences("radin", MODE_PRIVATE).getString("api_base", "") ?: ""
         buildUi()
-        checkHealth()
+        if (apiBase.isNotBlank()) checkHealth()
     }
 
     private fun buildUi() {
@@ -39,6 +41,27 @@ class MainActivity : Activity() {
             textSize = 26f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER_VERTICAL
+        }
+        serverInput = EditText(this).apply {
+            hint = "Server URL (https://…)"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            setSingleLine(true)
+            setText(apiBase)
+            setBackgroundColor(Color.rgb(29, 39, 57))
+        }
+        val connect = Button(this).apply {
+            text = "CONNECT"
+            setOnClickListener {
+                val candidate = serverInput.text.toString().trim().trimEnd('/')
+                if (!candidate.startsWith("https://")) {
+                    status.text = "Enter a secure HTTPS server URL"
+                } else {
+                    apiBase = candidate
+                    getSharedPreferences("radin", MODE_PRIVATE).edit().putString("api_base", apiBase).apply()
+                    checkHealth()
+                }
+            }
         }
         status = TextView(this).apply {
             text = "Connecting to RADIN server…"
@@ -69,11 +92,13 @@ class MainActivity : Activity() {
             addView(send)
         }
         root.addView(title)
+        root.addView(serverInput)
+        root.addView(connect)
         root.addView(status)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(composer)
         setContentView(root)
-        addBubble("RADIN", "Welcome. Connect to the hosted RADIN model to begin.")
+        addBubble("RADIN", "Welcome. Enter the HTTPS server URL and connect to begin.")
     }
 
     private fun addBubble(who: String, text: String) {
@@ -90,6 +115,10 @@ class MainActivity : Activity() {
     }
 
     private fun checkHealth() {
+        if (apiBase.isBlank()) {
+            status.text = "Set your hosted server URL to connect"
+            return
+        }
         thread {
             try {
                 val connection = URL("$apiBase/health").openConnection() as HttpURLConnection
