@@ -137,6 +137,10 @@ class MainActivity : Activity() {
     }
 
     private fun sendMessage() {
+        if (apiBase.isBlank()) {
+            status.text = "Connect to an HTTPS server before sending"
+            return
+        }
         val message = input.text.toString().trim()
         if (message.isEmpty()) return
         input.setText("")
