@@ -57,3 +57,22 @@ def test_byte_tokenizer_round_trip_for_unicode_and_code():
     tokenizer = ByteTokenizer()
     assert tokenizer.decode(tokenizer.encode(sample)) == sample
     assert len(tokenizer.vocabulary) == 256
+
+
+def test_future_tokens_do_not_change_earlier_logits():
+    torch.manual_seed(7)
+    model = TinyTransformer(vocab_size=20, width=32, heads=4, layers=2, context=16, dropout=0)
+    model.eval()
+    first = torch.tensor([[1, 2, 3, 4]])
+    changed = torch.tensor([[1, 2, 3, 9]])
+    with torch.no_grad():
+        left = model(first)
+        right = model(changed)
+    assert torch.allclose(left[:, :3], right[:, :3], atol=1e-6)
+
+
+def test_generate_restores_training_mode():
+    model = TinyTransformer(vocab_size=12, width=32, heads=4, layers=1, context=16, dropout=0)
+    model.train()
+    model.generate(torch.tensor([[1, 2]]), max_new_tokens=1, temperature=0)
+    assert model.training
