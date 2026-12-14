@@ -16,6 +16,20 @@ def _is_sensitive_name(name: str) -> bool:
     lowered = name.casefold()
     return (lowered in SECRET_NAMES or lowered.startswith(".env.")
             or lowered.startswith("id_rsa.") or lowered.startswith("id_ed25519."))
+
+
+def _has_symlink_component(base: Path, candidate: Path) -> bool:
+    """Return whether any lexical component between base and candidate is a symlink."""
+    try:
+        relative = candidate.relative_to(base)
+    except ValueError:
+        return True
+    current = base
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
 TEXT_SUFFIXES = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".json",
     ".md", ".txt", ".toml", ".yaml", ".yml", ".sh", ".lua", ".rs",
@@ -33,6 +47,8 @@ def list_project_files(root: str | Path, limit: int = 300) -> list[str]:
     found: list[str] = []
     for path in sorted(base.rglob("*")):
         if any(part in IGNORED for part in path.relative_to(base).parts):
+            continue
+        if _has_symlink_component(base, path):
             continue
         if _is_sensitive_name(path.name):
             continue
@@ -54,7 +70,11 @@ def read_project_file(root: str | Path, relative_path: str, max_bytes: int = 200
     unresolved = base / relative_path
     if _is_sensitive_name(unresolved.name):
         raise ValueError("Sensitive file paths cannot be read")
+    if _has_symlink_component(base, unresolved):
+        raise ValueError("Symbolic-link paths cannot be read")
     target = unresolved.resolve()
+    if _is_sensitive_name(target.name):
+        raise ValueError("Sensitive file paths cannot be read")
     if target != base and base not in target.parents:
         raise ValueError("Path must stay inside the project directory")
     if target.suffix.lower() not in TEXT_SUFFIXES:
@@ -172,7 +192,7 @@ def apply_file_change(root: str | Path, relative_path: str, new_text: str,
     unresolved = base / relative_path
     if _is_sensitive_name(unresolved.name):
         raise ValueError("Sensitive file paths cannot be modified")
-    if unresolved.is_symlink():
+    if _has_symlink_component(base, unresolved):
         raise ValueError("Symbolic-link targets cannot be modified")
     target = unresolved.resolve()
     if target == base or base not in target.parents:
