@@ -48,10 +48,12 @@ Resuming requires the exact same training corpus and model configuration. Perple
 Supervised instruction fine-tuning masks prompt tokens and calculates loss on assistant completions only:
 
 ```bash
-radin-sft --data data/curated.jsonl --out checkpoints/radin-sft.pt --steps 1000
+# Pretrain first; keep architecture settings identical for SFT.
+python -m radin_ai.train --text data/curated-corpus.txt --out checkpoints/coding-base.pt --steps 10000 --context 256 --width 128 --heads 4 --layers 4
+radin-sft --data data/curated.jsonl --out checkpoints/radin-sft.pt --steps 3000 --context 256 --width 128 --heads 4 --layers 4 --init-checkpoint checkpoints/coding-base.pt
 ```
 
-The SFT dataset must contain at least two accepted records and fit the configured context window.
+The SFT dataset must contain at least two accepted records and fit the configured context window. SFT can initialize from a matching pretrained byte-tokenizer checkpoint; model dimensions and context must match exactly. The quick-start sample command trains from scratch, while serious experiments should pretrain on a curated corpus first.
 
 ## Curated training data
 
