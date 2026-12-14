@@ -24,12 +24,12 @@ def load_model(checkpoint: str, device: str):
 
 
 def build_chat_prompt(history: list[tuple[str, str]], user_message: str) -> str:
-    turns = "".join(f"### User\\n{user}\\n### Assistant\\n{assistant}\\n" for user, assistant in history)
-    return turns + f"### User\\n{user_message}\\n### Assistant\\n"
+    turns = "".join(f"### User\n{user}\n### Assistant\n{assistant}\n" for user, assistant in history)
+    return turns + f"### User\n{user_message}\n### Assistant\n"
 
 
 def clean_chat_completion(text: str) -> str:
-    for marker in ("\\n### User", "\\n<|end_example|>", "\\n### Assistant"):
+    for marker in ("\n### User", "\n<|end_example|>", "\n### Assistant"):
         if marker in text:
             text = text.split(marker, 1)[0]
     return text.strip()
@@ -42,7 +42,7 @@ def chat(checkpoint: str, max_new_tokens: int = 160, temperature: float = 0.8):
     print("RADIN AI local model. Commands: /clear, /exit")
     while True:
         try:
-            message = input("\\nYou: ").strip()
+            message = input("\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             break
