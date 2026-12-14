@@ -43,3 +43,11 @@ def test_benchmark_generates_and_writes_a_report(tmp_path):
     assert result["examples"] == 1
     assert 0 <= result["exact_match_accuracy"] <= 1
     assert report_path.exists()
+
+
+def test_benchmark_rejects_non_finite_temperature(tmp_path):
+    data = tmp_path / "bench.jsonl"
+    data.write_text(json.dumps({"prompt": "hello", "reference": "world"}) + "\\n",
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="finite"):
+        run_benchmark("unused.pt", str(data), temperature=float("nan"))
