@@ -49,11 +49,15 @@ def fit_chat_prompt(history: list[tuple[str, str]], user_message: str, tokenizer
     """Fit a chat prompt without discarding its role markers or current request."""
     if context < 2:
         raise ValueError("context must be at least 2")
-    while history:
-        candidate = tokenizer.encode(build_chat_prompt(history, user_message))
+    # Work on a copy: fitting a prompt must not silently erase the caller's
+    # conversation history. The caller can keep the full history and trim it
+    # according to its own retention policy.
+    trimmed_history = list(history)
+    while trimmed_history:
+        candidate = tokenizer.encode(build_chat_prompt(trimmed_history, user_message))
         if len(candidate) < context:
             return candidate
-        history.pop(0)
+        trimmed_history.pop(0)
 
     prefix = tokenizer.encode("### User\n")
     suffix = tokenizer.encode("\n### Assistant\n")
