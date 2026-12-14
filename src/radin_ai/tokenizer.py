@@ -41,7 +41,10 @@ class ByteTokenizer:
     def encode(self, text: str) -> list[int]:
         return list(text.encode("utf-8"))
     def decode(self, ids: list[int]) -> str:
-        return bytes(i for i in ids if 0 <= i <= 255).decode("utf-8", errors="replace")
+        if any(not isinstance(token_id, int) or isinstance(token_id, bool)
+               or token_id < 0 or token_id > 255 for token_id in ids):
+            raise ValueError("Token ID is outside the byte vocabulary")
+        return bytes(ids).decode("utf-8", errors="replace")
     def save(self, path: str | Path) -> None:
         target = Path(path)
         temporary = target.with_name(target.name + ".tmp")
