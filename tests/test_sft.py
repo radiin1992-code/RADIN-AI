@@ -17,3 +17,23 @@ def test_sft_collation_pads_inputs_and_masks_padding():
     assert batch_x.shape == (2, 3)
     assert batch_y.shape == (2, 3)
     assert batch_y[1, 2].item() == -100
+
+
+def test_sft_training_smoke_saves_loadable_checkpoint(tmp_path):
+    import json
+    from radin_ai.cli import load_model
+    from radin_ai.sft import train_sft
+
+    rows = [
+        {"prompt": f"Return the number {i}.", "completion": f"def answer(): return {i}",
+         "source": "self-written test fixture", "license": "MIT"}
+        for i in range(4)
+    ]
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    checkpoint = tmp_path / "tiny-sft.pt"
+    train_sft(str(dataset), str(checkpoint), steps=1, context=96, batch_size=1,
+              width=8, heads=2, layers=1, learning_rate=1e-3)
+    model, tokenizer = load_model(str(checkpoint), "cpu")
+    assert model.config["vocab_size"] == 256
+    assert tokenizer.decode(tokenizer.encode("RADIN")) == "RADIN"
