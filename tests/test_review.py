@@ -11,7 +11,7 @@ def test_review_detects_dynamic_execution_and_shell_true():
 
 
 def test_review_detects_realistic_secret_pattern():
-    source = 'token = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"\n'
+    source = 'token = "ghp_' + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456' + '"\n'
     findings = review_python_source(source, "settings.py")
     assert any(item["rule"] == "secrets.possible_token" for item in findings)
 
