@@ -64,3 +64,25 @@ def test_propose_file_change_rejects_binary_text(tmp_path: Path):
     (tmp_path / "module.py").write_text("value = 1", encoding="utf-8")
     with pytest.raises(ValueError):
         propose_file_change(tmp_path, "module.py", "bad\x00content")
+
+
+def test_workspace_blocks_symlinks_outside_project(tmp_path: Path):
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "outside.py"
+    outside.write_text("private = True", encoding="utf-8")
+    link = project / "linked.py"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks are unavailable")
+    assert "linked.py" not in list_project_files(project)
+    with pytest.raises(ValueError):
+        read_project_file(project, "linked.py")
+
+
+def test_workspace_rejects_invalid_limits(tmp_path: Path):
+    with pytest.raises(ValueError):
+        list_project_files(tmp_path, limit=0)
+    with pytest.raises(ValueError):
+        read_project_file(tmp_path, "x.py", max_bytes=-1)
