@@ -1,6 +1,6 @@
-"""Read-only project inspection and reviewable patch proposals.
+"""Safe project inspection and explicit, reviewable text-file patch operations.
 
-This module intentionally does not apply patches or execute generated code.
+Generated code is never executed by this module.
 """
 
 from __future__ import annotations
@@ -10,6 +10,12 @@ from pathlib import Path
 
 IGNORED = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", "dist", "build", "checkpoints"}
 SECRET_NAMES = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
+
+
+def _is_sensitive_name(name: str) -> bool:
+    lowered = name.casefold()
+    return (lowered in SECRET_NAMES or lowered.startswith(".env.")
+            or lowered.startswith("id_rsa.") or lowered.startswith("id_ed25519."))
 TEXT_SUFFIXES = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".json",
     ".md", ".txt", ".toml", ".yaml", ".yml", ".sh", ".lua", ".rs",
@@ -28,7 +34,7 @@ def list_project_files(root: str | Path, limit: int = 300) -> list[str]:
     for path in sorted(base.rglob("*")):
         if any(part in IGNORED for part in path.relative_to(base).parts):
             continue
-        if path.name in SECRET_NAMES or any(path.name.startswith(name + ".") for name in (".env", "id_rsa", "id_ed25519")):
+        if _is_sensitive_name(path.name):
             continue
         if path.is_file() and path.suffix.lower() in TEXT_SUFFIXES:
             resolved = path.resolve()
@@ -45,7 +51,10 @@ def read_project_file(root: str | Path, relative_path: str, max_bytes: int = 200
     if max_bytes < 0:
         raise ValueError("max_bytes cannot be negative")
     base = Path(root).resolve()
-    target = (base / relative_path).resolve()
+    unresolved = base / relative_path
+    if _is_sensitive_name(unresolved.name):
+        raise ValueError("Sensitive file paths cannot be read")
+    target = unresolved.resolve()
     if target != base and base not in target.parents:
         raise ValueError("Path must stay inside the project directory")
     if target.suffix.lower() not in TEXT_SUFFIXES:
@@ -160,7 +169,12 @@ def apply_file_change(root: str | Path, relative_path: str, new_text: str,
         raise ValueError("Proposed file exceeds the configured size limit")
 
     base = Path(root).resolve()
-    target = (base / relative_path).resolve()
+    unresolved = base / relative_path
+    if _is_sensitive_name(unresolved.name):
+        raise ValueError("Sensitive file paths cannot be modified")
+    if unresolved.is_symlink():
+        raise ValueError("Symbolic-link targets cannot be modified")
+    target = unresolved.resolve()
     if target == base or base not in target.parents:
         raise ValueError("Path must stay inside the project directory")
     if target.suffix.lower() not in TEXT_SUFFIXES or not target.is_file():
