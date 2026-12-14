@@ -29,3 +29,16 @@ def test_chat_request_limits_are_validated():
         api.ChatRequest(message="")
     with pytest.raises(ValueError):
         api.ChatRequest(message="hello", max_new_tokens=9999)
+
+
+
+def test_release_asset_url_is_pinned_to_official_repository(monkeypatch):
+    assert api._release_asset_url("radin.pt").endswith("/radin.pt")
+    monkeypatch.setenv("RADIN_MODEL_RELEASE_BASE", "https://example.com/model")
+    with pytest.raises(ValueError, match="official RADIN"):
+        api._release_asset_url("radin.pt")
+
+
+def test_release_asset_url_rejects_unknown_asset():
+    with pytest.raises(ValueError, match="Unsupported"):
+        api._release_asset_url("untrusted.bin")
