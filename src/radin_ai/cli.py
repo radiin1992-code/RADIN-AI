@@ -8,14 +8,14 @@ from pathlib import Path
 import torch
 
 from .model import TinyTransformer
-from .tokenizer import CharTokenizer
+from .tokenizer import load_tokenizer
 
 
 def load_model(checkpoint: str, device: str):
     path = Path(checkpoint)
     payload = torch.load(path, map_location=device, weights_only=True)
     vocab_path = path.with_suffix(".vocab.json")
-    tokenizer = CharTokenizer.load(vocab_path)
+    tokenizer = load_tokenizer(vocab_path)
     model = TinyTransformer(**payload["config"]).to(device)
     model.load_state_dict(payload["state_dict"])
     model.eval()
