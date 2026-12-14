@@ -14,3 +14,12 @@ data/private*/
 data/curated*/
 data/training*/
 data/evaluation/
+
+# Local patch backups and benchmark outputs
+.radin-backups/
+reports/
+# Local credentials and environment files
+.env
+.env.*
+*.pem
+*.key
