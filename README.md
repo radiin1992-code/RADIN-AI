@@ -53,3 +53,16 @@ radin-eval --checkpoint checkpoints/radin.pt --text data/evaluation.txt
 ```
 
 Perplexity is a language-model diagnostic, not a coding-quality score. The tiny example corpus only checks the pipeline; useful coding ability requires a large, diverse, legally usable dataset and careful benchmarks.
+
+
+## Curated training data
+
+Training examples should be JSONL records with non-empty `prompt`, `completion`, `source`, and `license` fields. RADIN AI rejects unknown licenses, duplicate pairs, malformed rows, and several common exposed-secret patterns. Review each source and its license before including it; the built-in allowlist is a conservative project policy, not legal advice.
+
+```bash
+radin-data data/curated.jsonl
+radin-data data/curated.jsonl --build data/curated-corpus.txt
+python -m radin_ai.train --text data/curated-corpus.txt --out checkpoints/coding.pt --steps 1000
+```
+
+The corpus builder refuses to proceed if any row is rejected. Never place private code, credentials, personal data, or material without a clear right to use it in a training dataset.
