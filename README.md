@@ -44,7 +44,7 @@ python -m radin_ai.train --text data/curated-corpus.txt --out checkpoints/coding
 radin-eval --checkpoint checkpoints/coding.pt --text data/evaluation.txt
 ```
 
-Resuming requires the exact same training corpus and model configuration. Perplexity is a language-model diagnostic, not a coding-quality score.
+Resuming requires the exact same training corpus and model configuration. Checkpoints preserve optimizer and random-number-generator state so resumed training continues with reproducible sampling on the same hardware/software setup. Perplexity is a language-model diagnostic, not a coding-quality score.
 
 Supervised instruction fine-tuning masks prompt tokens and calculates loss on assistant completions only:
 
@@ -56,7 +56,7 @@ radin-sft --data data/curated.jsonl --out checkpoints/radin-sft.pt --steps 3000 
 radin-sft --data data/curated.jsonl --out checkpoints/radin-sft.pt --steps 1000 --context 256 --width 128 --heads 4 --layers 4 --resume
 ```
 
-The SFT dataset must contain at least two accepted records and fit the configured context window. SFT can initialize from a matching pretrained byte-tokenizer checkpoint; model dimensions and context must match exactly. SFT runs can also resume from their own checkpoint, but only with the exact same dataset fingerprint and model configuration. The quick-start sample command trains from scratch, while serious experiments should pretrain on a curated corpus first.
+The SFT dataset must contain at least two accepted records and fit the configured context window. SFT can initialize from a matching pretrained byte-tokenizer checkpoint; model dimensions and context must match exactly. SFT runs can also resume from their own checkpoint, but only with the exact same dataset fingerprint and model configuration; optimizer and random-number-generator states are restored when present. The quick-start sample command trains from scratch, while serious experiments should pretrain on a curated corpus first.
 
 ## Curated training data
 
