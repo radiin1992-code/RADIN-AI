@@ -31,7 +31,7 @@ radin chat --checkpoint checkpoints/radin.pt --max-new-tokens 160 --temperature 
 pytest
 ```
 
-The sample corpus only smoke-tests the pipeline. It does not create a capable assistant.
+The sample corpus and five original instruction examples only smoke-test the training pipeline. They do not create a capable assistant. The base language-model checkpoint is not instruction-tuned; use an SFT checkpoint for the chat prompt format.
 
 ## Training and evaluation
 
