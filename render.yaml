@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: radin-ai-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: RADIN_CHECKPOINT
+        value: /app/checkpoints/radin.pt
+      - key: RADIN_ALLOWED_ORIGINS
+        value: "*"
