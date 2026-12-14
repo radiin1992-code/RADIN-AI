@@ -34,6 +34,10 @@ def test_corpus_builder_refuses_any_rejected_records(tmp_path):
     result = build_corpus(source, target)
     assert result["records"] == 1
     assert "### User" in target.read_text(encoding="utf-8")
+    manifest = target.with_suffix(target.suffix + ".manifest.json")
+    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    assert metadata["records"][0]["license"] == "MIT"
+    assert metadata["records"][0]["source"] == "self-written"
 
 
 def test_corpus_builder_rejects_bad_dataset(tmp_path):
