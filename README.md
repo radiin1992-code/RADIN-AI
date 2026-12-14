@@ -123,6 +123,10 @@ Applying requires the explicit `--confirm` flag and the exact SHA-256 of the rev
 
 Generated code is untrusted. RADIN must not silently run shell commands, install dependencies, access secrets, or overwrite project files. Any future execution feature must use an isolated sandbox and explicit user approval.
 
+## Model documentation
+
+See [MODEL_CARD.md](MODEL_CARD.md) for intended use, training-data policy, evaluation limits, and release requirements.
+
 ## License
 
 Original source code: MIT. Model weights and training datasets require separate provenance and license records.
