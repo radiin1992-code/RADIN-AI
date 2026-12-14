@@ -45,3 +45,21 @@ def test_corpus_builder_rejects_bad_dataset(tmp_path):
     source.write_text('{"prompt":"x","completion":"y","source":"z","license":"UNKNOWN"}', encoding="utf-8")
     with pytest.raises(ValueError):
         build_corpus(source, tmp_path / "corpus.txt")
+
+
+def test_dataset_builder_skips_symlinks_outside_root(tmp_path):
+    from radin_ai.dataset import collect_text
+
+    root = tmp_path / "source"
+    root.mkdir()
+    outside = tmp_path / "outside.py"
+    outside.write_text("external_private_code = True", encoding="utf-8")
+    link = root / "linked.py"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks are unavailable")
+    corpus, manifest = collect_text(root)
+    assert corpus == ""
+    assert manifest["file_count"] == 0
+    assert manifest["skipped_files"][0]["reason"] == "path_outside_dataset_root"
