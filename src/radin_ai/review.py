@@ -12,6 +12,7 @@ DANGEROUS_CALLS = {
     "exec": ("high", "Dynamic execution can run arbitrary Python code."),
     "compile": ("medium", "Dynamic compilation should be reviewed for untrusted input."),
     "os.system": ("high", "Shell command execution can enable command injection."),
+    "os.popen": ("high", "Shell command execution can enable command injection."),
     "subprocess.Popen": ("medium", "Review subprocess arguments and avoid shell=True."),
     "subprocess.run": ("medium", "Review subprocess arguments and avoid shell=True."),
     "subprocess.call": ("medium", "Review subprocess arguments and avoid shell=True."),
@@ -69,7 +70,7 @@ def review_python_source(source: str, path: str = "<memory>") -> list[dict]:
                 })
 
     for line_number, line in enumerate(source.splitlines(), 1):
-        if any(pattern.search(line) for pattern in SECRET_PATTERNS) and not line.lstrip().startswith(("#", "*")):
+        if any(pattern.search(line) for pattern in SECRET_PATTERNS):
             findings.append({
                 "path": path, "line": line_number, "severity": "high",
                 "rule": "secrets.possible_token",
