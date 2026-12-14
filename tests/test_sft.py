@@ -118,6 +118,9 @@ def test_sft_resume_continues_step_counter_and_preserves_base_hash(tmp_path):
     assert first["step"] == 1
     assert resumed["step"] == 3
     assert resumed["initial_checkpoint_sha256"] == first["initial_checkpoint_sha256"]
+    assert "python_rng_state" in resumed
+    assert "torch_rng_state" in resumed
+    assert "cuda_rng_states" in resumed
 
 
 def test_sft_refuses_to_overwrite_its_pretrained_input(tmp_path):
@@ -162,3 +165,10 @@ def test_sft_refuses_to_overwrite_existing_output_without_resume(tmp_path):
         train_sft(str(dataset), str(output), steps=1, context=96,
                   width=8, heads=2, layers=1)
     assert output.read_bytes() == b"keep this checkpoint"
+
+
+def test_sft_rejects_non_finite_learning_rate(tmp_path):
+    from radin_ai.sft import train_sft
+
+    with pytest.raises(ValueError, match="Invalid SFT training settings"):
+        train_sft("missing.jsonl", str(tmp_path / "out.pt"), learning_rate=float("nan"))
