@@ -70,11 +70,11 @@ def review_python_source(source: str, path: str = "<memory>") -> list[dict]:
 
     for line_number, line in enumerate(source.splitlines(), 1):
         if any(pattern.search(line) for pattern in SECRET_PATTERNS) and not line.lstrip().startswith(("#", "*")):
-                findings.append({
-                    "path": path, "line": line_number, "severity": "high",
-                    "rule": "secrets.possible_token",
-                    "message": "Possible credential marker found; rotate exposed credentials and remove them from history.",
-                })
+            findings.append({
+                "path": path, "line": line_number, "severity": "high",
+                "rule": "secrets.possible_token",
+                "message": "Possible credential marker found; rotate exposed credentials and remove them from history.",
+            })
     return sorted(findings, key=lambda item: (item["line"], item["rule"]))
 
 
