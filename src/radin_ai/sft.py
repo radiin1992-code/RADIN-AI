@@ -47,7 +47,7 @@ def collate_batch(examples: list[tuple[list[int], list[int]]]) -> tuple[torch.Te
 def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int = 256,
               batch_size: int = 8, learning_rate: float = 1e-4, width: int = 128,
               heads: int = 4, layers: int = 4, seed: int = 42,
-              init_checkpoint: str | None = None):
+              init_checkpoint: str | None = None, resume: bool = False):
     if steps < 1 or context < 16 or batch_size < 1 or learning_rate <= 0:
         raise ValueError("Invalid SFT training settings")
     report = validate_jsonl(data_path)
@@ -78,6 +78,24 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         model.load_state_dict(initial["state_dict"])
         print(f"Initialized from pretrained checkpoint: {init_checkpoint}")
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+    corpus_hash = hashlib.sha256(Path(data_path).read_bytes()).hexdigest()
+    start_step = 0
+    if resume:
+        if init_checkpoint:
+            raise ValueError("Choose either --resume or --init-checkpoint, not both")
+        if not Path(output_path).is_file():
+            raise FileNotFoundError("Cannot resume: SFT checkpoint does not exist")
+        saved = torch.load(output_path, map_location=device, weights_only=True)
+        if saved.get("task") != "instruction_sft" or saved.get("config") != model.config:
+            raise ValueError("Resume checkpoint task or model configuration does not match")
+        if saved.get("corpus_sha256") != corpus_hash:
+            raise ValueError("SFT dataset changed; resume requires the exact original dataset")
+        model.load_state_dict(saved["state_dict"])
+        if "optimizer_state" in saved:
+            optimizer.load_state_dict(saved["optimizer_state"])
+        start_step = int(saved.get("step", 0))
+    elif init_checkpoint is None:
+        pass
 
     def sample_batch(pool):
         chosen = random.choices(pool, k=batch_size)
@@ -101,7 +119,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         return results
 
     model.train()
-    for step in range(1, steps + 1):
+    final_step = start_step + steps
+    for step in range(start_step + 1, final_step + 1):
         x, y = sample_batch(encoded_train)
         logits = model(x)
         loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)),
@@ -110,7 +129,7 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
-        if step == 1 or step % 50 == 0 or step == steps:
+        if step == start_step + 1 or step % 50 == 0 or step == final_step:
             metrics = estimate_loss()
             print(f"step {step}/{steps} train_loss={metrics['train']:.4f} "
                   f"val_loss={metrics['validation']:.4f}")
@@ -118,10 +137,9 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     temporary = out.with_name(out.name + ".tmp")
-    corpus_hash = hashlib.sha256(Path(data_path).read_bytes()).hexdigest()
     initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest() if init_checkpoint else None
     torch.save({"config": model.config, "state_dict": model.state_dict(),
-                "optimizer_state": optimizer.state_dict(), "step": steps,
+                "optimizer_state": optimizer.state_dict(), "step": final_step,
                 "task": "instruction_sft", "corpus_sha256": corpus_hash,
                 "initial_checkpoint_sha256": initial_hash}, temporary)
     temporary.replace(out)
@@ -143,10 +161,11 @@ def main():
     parser.add_argument("--layers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--init-checkpoint", help="Optional matching pretrained byte-tokenizer checkpoint")
+    parser.add_argument("--resume", action="store_true", help="Resume from the existing output checkpoint")
     args = parser.parse_args()
     train_sft(args.data, args.out, args.steps, args.context, args.batch_size,
               args.learning_rate, args.width, args.heads, args.layers, args.seed,
-              args.init_checkpoint)
+              args.init_checkpoint, args.resume)
 
 
 if __name__ == "__main__":
