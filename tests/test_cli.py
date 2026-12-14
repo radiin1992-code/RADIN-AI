@@ -40,3 +40,15 @@ def test_chat_prompt_discards_old_turns_before_truncating_current_request():
     assert "current request" in rendered
     assert "recent" in rendered or "old question" not in rendered
     assert len(ids) < 128
+
+
+
+def test_cli_rejects_non_finite_temperature(monkeypatch):
+    import pytest
+    from radin_ai.cli import main
+
+    monkeypatch.setattr("sys.argv", [
+        "radin", "chat", "--checkpoint", "missing.pt", "--temperature", "nan"
+    ])
+    with pytest.raises(SystemExit):
+        main()
