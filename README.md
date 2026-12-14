@@ -62,6 +62,22 @@ radin-data data/curated.jsonl --build data/curated-corpus.txt
 
 The builder refuses to proceed if any row is rejected and writes a companion provenance manifest containing each source, license, and content hash. The built-in license allowlist is a conservative project policy, not legal advice. Review the exact terms for every dataset. Never include private code, credentials, personal records, or material without a clear right to use it.
 
+## Coding benchmark
+
+Create a JSONL file with one prompt/reference pair per line:
+
+```json
+{"id":"python-add","prompt":"Write a Python function that adds two numbers.","reference":"def add(a, b): return a + b"}
+```
+
+Run the local generation benchmark and save a machine-readable report:
+
+```bash
+radin-bench --checkpoint checkpoints/coding.pt --data data/benchmark.jsonl --max-new-tokens 96 --report reports/coding-benchmark.json
+```
+
+The current metric is strict normalized exact match. It is intentionally not presented as a semantic correctness score; meaningful coding evaluation must also run generated patches against hidden tests in a sandbox.
+
 ## Local project inspection
 
 ```bash
