@@ -143,3 +143,22 @@ def test_sft_refuses_to_overwrite_its_pretrained_input(tmp_path):
         train_sft(str(dataset), str(base_path), steps=1, context=96,
                   width=8, heads=2, layers=1, init_checkpoint=str(base_path))
     assert base_path.read_bytes() == original
+
+
+def test_sft_refuses_to_overwrite_existing_output_without_resume(tmp_path):
+    import json
+    from radin_ai.sft import train_sft
+
+    rows = [
+        {"prompt": f"Return {i}.", "completion": f"print({i})",
+         "source": "self-written test fixture", "license": "MIT"}
+        for i in range(4)
+    ]
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    output = tmp_path / "existing.pt"
+    output.write_bytes(b"keep this checkpoint")
+    with pytest.raises(FileExistsError, match="already exists"):
+        train_sft(str(dataset), str(output), steps=1, context=96,
+                  width=8, heads=2, layers=1)
+    assert output.read_bytes() == b"keep this checkpoint"
