@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import torch
 from torch import nn
 
@@ -52,6 +54,8 @@ class TinyTransformer(nn.Module):
         super().__init__()
         if vocab_size < 2 or width < 1 or heads < 1 or layers < 1 or context < 2:
             raise ValueError("Invalid model dimensions")
+        if not math.isfinite(dropout) or not 0 <= dropout < 1:
+            raise ValueError("dropout must be finite and in the range [0, 1)")
         if width % heads:
             raise ValueError("width must be divisible by heads")
         self.config = {"vocab_size": vocab_size, "width": width, "heads": heads,
@@ -78,8 +82,10 @@ class TinyTransformer(nn.Module):
                  temperature: float = 0.8, top_k: int | None = 40) -> torch.Tensor:
         if tokens.ndim != 2 or tokens.size(1) == 0:
             raise ValueError("generation prompt must be a non-empty 2D tensor")
-        if max_new_tokens < 0 or temperature < 0:
-            raise ValueError("max_new_tokens and temperature cannot be negative")
+        if max_new_tokens < 0 or not math.isfinite(temperature) or temperature < 0:
+            raise ValueError("max_new_tokens must be non-negative and temperature finite and non-negative")
+        if top_k is not None and top_k < 1:
+            raise ValueError("top_k must be a positive integer or None")
         was_training = self.training
         self.eval()
         try:
