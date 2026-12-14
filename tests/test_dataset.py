@@ -1,0 +1,43 @@
+import json
+
+import pytest
+
+from radin_ai.dataset import build_corpus, validate_jsonl
+
+
+def test_dataset_validator_accepts_provenance_and_rejects_unknown_license(tmp_path):
+    source = tmp_path / "records.jsonl"
+    rows = [
+        {"prompt": "Write a function", "completion": "def f(): return 1",
+         "source": "original example", "license": "MIT"},
+        {"prompt": "bad", "completion": "sample", "source": "unknown", "license": "NOASSERTION"},
+    ]
+    source.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+    report = validate_jsonl(source)
+    assert len(report["accepted"]) == 1
+    assert len(report["errors"]) == 1
+
+
+def test_dataset_validator_rejects_possible_secrets(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "token", "completion": "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+           "source": "test fixture", "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    assert validate_jsonl(source)["accepted"] == []
+
+
+def test_corpus_builder_refuses_any_rejected_records(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "hello", "completion": "world", "source": "self-written", "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    target = tmp_path / "corpus.txt"
+    result = build_corpus(source, target)
+    assert result["records"] == 1
+    assert "### User" in target.read_text(encoding="utf-8")
+
+
+def test_corpus_builder_rejects_bad_dataset(tmp_path):
+    source = tmp_path / "records.jsonl"
+    source.write_text('{"prompt":"x","completion":"y","source":"z","license":"UNKNOWN"}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        build_corpus(source, tmp_path / "corpus.txt")
