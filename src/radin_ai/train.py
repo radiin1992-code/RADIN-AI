@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import random
 from pathlib import Path
 
@@ -22,8 +23,15 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
           batch_size: int = 32, learning_rate: float = 3e-4, width: int = 128,
           heads: int = 4, layers: int = 4, dropout: float = 0.1, seed: int = 42,
           eval_interval: int = 50, resume: bool = False, tokenizer_kind: str = "byte"):
-    if steps < 1 or context < 2 or batch_size < 1 or learning_rate <= 0 or eval_interval < 1:
+    if (steps < 1 or context < 2 or batch_size < 1 or
+            not math.isfinite(learning_rate) or learning_rate <= 0 or eval_interval < 1 or
+            not math.isfinite(dropout) or not 0 <= dropout < 1):
         raise ValueError("Invalid training settings")
+    out = Path(output_path)
+    if resume and not out.is_file():
+        raise FileNotFoundError("Cannot resume: checkpoint does not exist")
+    if not resume and out.exists():
+        raise FileExistsError("Checkpoint already exists; choose a new path or use --resume")
 
     random.seed(seed)
     torch.manual_seed(seed)
@@ -36,13 +44,12 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
     tokenizer = ByteTokenizer() if tokenizer_kind == "byte" else CharTokenizer.from_text(text)
     data = torch.tensor(tokenizer.encode(text), dtype=torch.long)
     if len(data) < context * 2 + 2:
-        raise ValueError(f"Corpus must contain at least {context * 2 + 2} characters")
+        raise ValueError(f"Encoded corpus must contain at least {context * 2 + 2} tokens")
 
     split = max(context + 1, int(len(data) * 0.9))
     split = min(split, len(data) - context - 1)
     train_data, val_data = data[:split], data[split:]
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     vocab_path = out.with_suffix(".vocab.json")
     config = {"vocab_size": len(tokenizer.vocabulary), "width": width, "heads": heads,
@@ -52,7 +59,7 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
     start_step = 0
 
     if resume:
-        if not out.exists() or not vocab_path.exists():
+        if not vocab_path.exists():
             raise FileNotFoundError("Cannot resume: checkpoint or vocabulary is missing")
         saved = torch.load(out, map_location=device, weights_only=True)
         if saved["config"] != config:
