@@ -42,9 +42,9 @@ jobs:
           cache: pip
       - name: Validate inputs and dataset presence
         env:
-          DATASET_PATH: ${{ inputs.dataset_path }}
-          PRETRAIN_STEPS: ${{ inputs.pretrain_steps }}
-          SFT_STEPS: ${{ inputs.sft_steps }}
+          DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
+          PRETRAIN_STEPS: ${{ inputs.pretrain_steps || '200' }}
+          SFT_STEPS: ${{ inputs.sft_steps || '200' }}
         run: |
           python - <<'PY'
           import os
@@ -66,7 +66,7 @@ jobs:
           pip install -e . --no-deps
       - name: Validate provenance and build training corpus
         env:
-          DATASET_PATH: ${{ inputs.dataset_path }}
+          DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
         run: |
           mkdir -p build-data checkpoints
           radin-data "$DATASET_PATH" --build build-data/corpus.txt
@@ -86,12 +86,12 @@ jobs:
           PY
       - name: Pretrain experimental base model
         env:
-          STEPS: ${{ inputs.pretrain_steps }}
+          STEPS: ${{ inputs.pretrain_steps || '200' }}
         run: |
           python -m radin_ai.train --text build-data/corpus.txt --out checkpoints/radin-base.pt --steps "$STEPS" --context 512 --batch-size 8 --width 64 --heads 4 --layers 2 --dropout 0.1 --tokenizer byte
       - name: Instruction fine-tune
         env:
-          STEPS: ${{ inputs.sft_steps }}
+          STEPS: ${{ inputs.sft_steps || '200' }}
           DATASET_PATH: ${{ inputs.dataset_path }}
         run: |
           python -m radin_ai.sft --data "$DATASET_PATH" --out checkpoints/radin.pt --steps "$STEPS" --context 512 --batch-size 4 --width 64 --heads 4 --layers 2 --init-checkpoint checkpoints/radin-base.pt
