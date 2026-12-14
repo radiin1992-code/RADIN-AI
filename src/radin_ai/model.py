@@ -67,9 +67,17 @@ class TinyTransformer(nn.Module):
         self.output = nn.Linear(width, vocab_size, bias=False)
         self.output.weight = self.token_embedding.weight
 
-    def forward(self, tokens: torch.Tensor) -> torch.Tensor:
+    def _validate_tokens(self, tokens: torch.Tensor) -> None:
         if tokens.ndim != 2:
             raise ValueError("tokens must have shape [batch, sequence]")
+        if tokens.dtype not in (torch.int32, torch.int64):
+            raise ValueError("tokens must use an integer dtype")
+        if tokens.numel() and (tokens.min().item() < 0 or
+                               tokens.max().item() >= self.config["vocab_size"]):
+            raise ValueError("token ID is outside the model vocabulary")
+
+    def forward(self, tokens: torch.Tensor) -> torch.Tensor:
+        self._validate_tokens(tokens)
         _, length = tokens.shape
         if length == 0 or length > self.config["context"]:
             raise ValueError("Input length must be within configured context")
@@ -80,11 +88,15 @@ class TinyTransformer(nn.Module):
     @torch.no_grad()
     def generate(self, tokens: torch.Tensor, max_new_tokens: int = 100,
                  temperature: float = 0.8, top_k: int | None = 40) -> torch.Tensor:
-        if tokens.ndim != 2 or tokens.size(1) == 0:
+        self._validate_tokens(tokens)
+        if tokens.size(1) == 0:
             raise ValueError("generation prompt must be a non-empty 2D tensor")
-        if max_new_tokens < 0 or not math.isfinite(temperature) or temperature < 0:
-            raise ValueError("max_new_tokens must be non-negative and temperature finite and non-negative")
-        if top_k is not None and top_k < 1:
+        if (not isinstance(max_new_tokens, int) or isinstance(max_new_tokens, bool)
+                or max_new_tokens < 0 or not math.isfinite(temperature) or temperature < 0):
+            raise ValueError("max_new_tokens must be a non-negative integer and temperature finite and non-negative")
+        if top_k is not None and (
+            not isinstance(top_k, int) or isinstance(top_k, bool) or top_k < 1
+        ):
             raise ValueError("top_k must be a positive integer or None")
         was_training = self.training
         self.eval()
