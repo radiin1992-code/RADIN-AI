@@ -46,3 +46,36 @@ def test_corpus_builder_rejects_bad_dataset(tmp_path):
     with pytest.raises(ValueError):
         build_corpus(source, tmp_path / "corpus.txt")
 
+
+
+
+def test_dataset_validator_honors_an_explicit_empty_license_allowlist(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "hello", "completion": "world",
+           "source": "self-written", "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    report = validate_jsonl(source, allowed_licenses=set())
+    assert report["accepted"] == []
+    assert "license is not allowlisted" in report["errors"][0]
+
+
+def test_corpus_builder_refuses_to_overwrite_existing_outputs(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "hello", "completion": "world",
+           "source": "self-written", "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    target = tmp_path / "corpus.txt"
+    target.write_text("keep this", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        build_corpus(source, target)
+    assert target.read_text(encoding="utf-8") == "keep this"
+
+
+def test_corpus_builder_refuses_to_overwrite_source_dataset(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "hello", "completion": "world",
+           "source": "self-written", "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    with pytest.raises(ValueError, match="must not overwrite"):
+        build_corpus(source, source)
+    assert json.loads(source.read_text(encoding="utf-8"))["prompt"] == "hello"
