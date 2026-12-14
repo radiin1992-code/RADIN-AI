@@ -75,7 +75,7 @@ def test_benchmark_report_refuses_to_overwrite_existing_file(tmp_path, monkeypat
 
     class DummyModel:
         def generate(self, prompt, **kwargs):
-            return torch.cat([prompt, prompt.new_tensor([[1]], dtype=torch.long)], dim=1)
+            return torch.cat([prompt, prompt.new_tensor([[1]], dtype=prompt.dtype)], dim=1)
 
     from radin_ai.tokenizer import ByteTokenizer
     monkeypatch.setattr(benchmark, "load_model", lambda *_: (DummyModel(), ByteTokenizer()))
