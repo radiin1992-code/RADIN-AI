@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 import torch
@@ -35,6 +36,28 @@ def clean_chat_completion(text: str) -> str:
     return text.strip()
 
 
+def fit_chat_prompt(history: list[tuple[str, str]], user_message: str, tokenizer,
+                    context: int) -> list[int]:
+    """Fit a chat prompt without discarding its role markers or current request."""
+    if context < 2:
+        raise ValueError("context must be at least 2")
+    while history:
+        candidate = tokenizer.encode(build_chat_prompt(history, user_message))
+        if len(candidate) < context:
+            return candidate
+        history.pop(0)
+
+    prefix = tokenizer.encode("### User\n")
+    suffix = tokenizer.encode("\n### Assistant\n")
+    message = tokenizer.encode(user_message)
+    available = context - 1 - len(prefix) - len(suffix)
+    if available < 0:
+        raise ValueError("Model context is too small for the chat prompt template")
+    if len(message) > available:
+        message = message[-available:] if available else []
+    return prefix + message + suffix
+
+
 def chat(checkpoint: str, max_new_tokens: int = 160, temperature: float = 0.8):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, tokenizer = load_model(checkpoint, device)
@@ -55,16 +78,8 @@ def chat(checkpoint: str, max_new_tokens: int = 160, temperature: float = 0.8):
         if not message:
             continue
 
-        prompt = build_chat_prompt(history, message)
-        ids = tokenizer.encode(prompt)
         context = model.config["context"]
-        if len(ids) >= context:
-            # Keep the current user request intact; trim older turns first.
-            while history and len(tokenizer.encode(build_chat_prompt(history, message))) >= context:
-                history.pop(0)
-            ids = tokenizer.encode(build_chat_prompt(history, message))
-        if len(ids) >= context:
-            ids = ids[-(context - 1):]
+        ids = fit_chat_prompt(history, message, tokenizer, context)
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
         output = model.generate(tokens, max_new_tokens=max_new_tokens,
                                 temperature=temperature, top_k=40 if temperature else None)
@@ -110,7 +125,7 @@ def main():
 
     args = parser.parse_args()
     if args.command == "chat":
-        if args.max_new_tokens < 1 or args.temperature < 0:
+        if args.max_new_tokens < 1 or not math.isfinite(args.temperature) or args.temperature < 0:
             parser.error("--max-new-tokens must be positive and --temperature non-negative")
         chat(args.checkpoint, args.max_new_tokens, args.temperature)
     elif args.command == "project" and args.project_command == "files":
