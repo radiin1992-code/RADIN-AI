@@ -41,7 +41,15 @@ python -m radin_ai.train --text data/curated-corpus.txt --out checkpoints/coding
 radin-eval --checkpoint checkpoints/coding.pt --text data/evaluation.txt
 ```
 
-Resuming requires the exact same training corpus and model configuration. Perplexity is a language-model diagnostic, not a coding-quality score.\n\nSupervised instruction fine-tuning masks prompt tokens and calculates loss on assistant completions only:\n\n```bash\nradin-sft --data data/curated.jsonl --out checkpoints/radin-sft.pt --steps 1000\n```\n\nThe SFT dataset must contain at least two accepted records and fit the configured context window.
+Resuming requires the exact same training corpus and model configuration. Perplexity is a language-model diagnostic, not a coding-quality score.
+
+Supervised instruction fine-tuning masks prompt tokens and calculates loss on assistant completions only:
+
+```bash
+radin-sft --data data/curated.jsonl --out checkpoints/radin-sft.pt --steps 1000
+```
+
+The SFT dataset must contain at least two accepted records and fit the configured context window.
 
 ## Curated training data
 
