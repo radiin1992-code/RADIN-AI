@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+import os
 import random
+import tempfile
 from pathlib import Path
 
 import torch
@@ -118,16 +120,23 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
             print(f"step {step}/{final_step} train_loss={metrics['train']:.4f} "
                   f"val_loss={metrics['validation']:.4f}")
 
-    temporary_checkpoint = out.with_name(out.name + ".tmp")
     tokenizer.save(vocab_path)
     tokenizer_hash = hashlib.sha256(vocab_path.read_bytes()).hexdigest()
-    torch.save({"config": model.config, "state_dict": model.state_dict(),
-                "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed,
-                "torch_rng_state": torch.get_rng_state(),
-                "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
-                "corpus_sha256": corpus_fingerprint(text),
-                "tokenizer_sha256": tokenizer_hash}, temporary_checkpoint)
-    temporary_checkpoint.replace(out)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{out.name}.", suffix=".tmp", dir=out.parent
+    )
+    os.close(descriptor)
+    temporary_checkpoint = Path(temporary_name)
+    try:
+        torch.save({"config": model.config, "state_dict": model.state_dict(),
+                    "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed,
+                    "torch_rng_state": torch.get_rng_state(),
+                    "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
+                    "corpus_sha256": corpus_fingerprint(text),
+                    "tokenizer_sha256": tokenizer_hash}, temporary_checkpoint)
+        os.replace(temporary_checkpoint, out)
+    finally:
+        temporary_checkpoint.unlink(missing_ok=True)
     print(f"Saved checkpoint: {out}")
     print(f"Saved vocabulary: {vocab_path}")
     print(f"Device: {device}")
