@@ -197,3 +197,25 @@ def test_sft_resume_rejects_modified_tokenizer_sidecar(tmp_path):
     )
     with pytest.raises(ValueError, match="Tokenizer file"):
         train_sft(str(dataset), str(checkpoint), resume=True, **kwargs)
+
+
+
+def test_sft_checkpoint_save_preserves_unrelated_temp_file(tmp_path):
+    import json
+    from radin_ai.sft import train_sft
+
+    rows = [
+        {"prompt": f"Prompt {i}", "completion": f"Answer {i}",
+         "source": "self-written test fixture", "license": "MIT"}
+        for i in range(4)
+    ]
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n",
+                       encoding="utf-8")
+    checkpoint = tmp_path / "atomic-sft.pt"
+    unrelated = tmp_path / "atomic-sft.pt.tmp"
+    unrelated.write_text("do not touch", encoding="utf-8")
+    train_sft(str(dataset), str(checkpoint), steps=1, context=96,
+              batch_size=1, width=8, heads=2, layers=1)
+    assert unrelated.read_text(encoding="utf-8") == "do not touch"
+    assert checkpoint.exists()
