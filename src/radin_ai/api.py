@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -21,6 +22,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .cli import clean_chat_completion, fit_chat_prompt, load_model
+
+logger = logging.getLogger("radin_ai.api")
 
 app = FastAPI(title="RADIN AI API", version="0.2.0")
 origins = [item.strip() for item in os.getenv("RADIN_ALLOWED_ORIGINS", "*").split(",") if item.strip()]
@@ -132,13 +135,16 @@ def _load() -> None:
     try:
         vocab_path = checkpoint_path.with_suffix(".vocab.json")
         if not checkpoint_path.is_file() or not vocab_path.is_file():
+            logger.info("RADIN checkpoint files missing; downloading pinned, checksum-verified release.")
             _download_release_checkpoint(checkpoint_path)
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         _model, _tokenizer = load_model(checkpoint, device)
         _model_error = None
+        logger.info("RADIN experimental checkpoint loaded successfully on %s.", device)
     except Exception as exc:
         _model_error = f"Checkpoint setup failed: {type(exc).__name__}: {exc}"
+        logger.exception("RADIN model initialization failed: %s", _model_error)
 
 
 def _ensure_loaded() -> None:
