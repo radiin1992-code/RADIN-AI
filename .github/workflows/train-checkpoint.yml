@@ -34,6 +34,10 @@ jobs:
   train:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
+      PRETRAIN_STEPS: ${{ inputs.pretrain_steps || '200' }}
+      SFT_STEPS: ${{ inputs.sft_steps || '200' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,10 +45,6 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Validate inputs and dataset presence
-        env:
-          DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
-          PRETRAIN_STEPS: ${{ inputs.pretrain_steps || '200' }}
-          SFT_STEPS: ${{ inputs.sft_steps || '200' }}
         run: |
           python - <<'PY'
           import os
@@ -65,8 +65,6 @@ jobs:
           pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.1"
           pip install -e . --no-deps
       - name: Validate provenance and build training corpus
-        env:
-          DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
         run: |
           mkdir -p build-data checkpoints
           radin-data "$DATASET_PATH" --build build-data/corpus.txt
@@ -92,7 +90,6 @@ jobs:
       - name: Instruction fine-tune
         env:
           STEPS: ${{ inputs.sft_steps || '200' }}
-          DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
         run: |
           python -m radin_ai.sft --data "$DATASET_PATH" --out checkpoints/radin.pt --steps "$STEPS" --context 512 --batch-size 4 --width 64 --heads 4 --layers 2 --init-checkpoint checkpoints/radin-base.pt
       - name: Verify checkpoint and tokenizer pair
