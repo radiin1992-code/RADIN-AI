@@ -17,6 +17,9 @@ class MainActivity : Activity() {
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private lateinit var status: TextView
+    private lateinit var chatScroll: ScrollView
+    private lateinit var sendButton: Button
+    private var isSending = false
     private val history = JSONArray()
     private var apiBase = ""
     private lateinit var serverInput: EditText
@@ -70,7 +73,7 @@ class MainActivity : Activity() {
             setPadding(0, 4, 0, 12)
         }
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply {
+        chatScroll = ScrollView(this).apply {
             addView(messages)
             isFillViewport = true
         }
@@ -82,20 +85,20 @@ class MainActivity : Activity() {
             maxLines = 4
             setBackgroundColor(Color.rgb(29, 39, 57))
         }
-        val send = Button(this).apply {
+        sendButton = Button(this).apply {
             text = "SEND"
             setOnClickListener { sendMessage() }
         }
         val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(send)
+            addView(sendButton)
         }
         root.addView(title)
         root.addView(serverInput)
         root.addView(connect)
         root.addView(status)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(composer)
         setContentView(root)
         addBubble("RADIN", "Welcome. Enter the HTTPS server URL and connect to begin.")
@@ -112,6 +115,7 @@ class MainActivity : Activity() {
         val params = LinearLayout.LayoutParams(-1, -2)
         params.setMargins(0, 6, 0, 6)
         messages.addView(bubble, params)
+        chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun checkHealth() {
@@ -141,8 +145,11 @@ class MainActivity : Activity() {
             status.text = "Connect to an HTTPS server before sending"
             return
         }
+        if (isSending) return
         val message = input.text.toString().trim()
         if (message.isEmpty()) return
+        isSending = true
+        sendButton.isEnabled = false
         input.setText("")
         addBubble("YOU", message)
         addBubble("RADIN", "Thinking…")
@@ -167,14 +174,18 @@ class MainActivity : Activity() {
                 history.put(JSONObject().put("user", message).put("assistant", reply))
                 while (history.length() > 12) history.remove(0)
                 runOnUiThread {
-                    messages.removeViewAt(placeholderIndex.coerceAtMost(messages.childCount - 1))
+                    if (placeholderIndex in 0 until messages.childCount) messages.removeViewAt(placeholderIndex)
                     addBubble("RADIN", reply.ifBlank { "(No text generated)" })
+                    isSending = false
+                    sendButton.isEnabled = true
                 }
                 connection.disconnect()
             } catch (e: Exception) {
                 runOnUiThread {
-                    if (placeholderIndex < messages.childCount) messages.removeViewAt(placeholderIndex)
+                    if (placeholderIndex in 0 until messages.childCount) messages.removeViewAt(placeholderIndex)
                     addBubble("SYSTEM", e.message ?: "Connection failed")
+                    isSending = false
+                    sendButton.isEnabled = true
                 }
             }
         }
