@@ -23,26 +23,56 @@ def load_model(checkpoint: str, device: str):
     return model, tokenizer
 
 
-def chat(checkpoint: str):
+def build_chat_prompt(history: list[tuple[str, str]], user_message: str) -> str:
+    turns = "".join(f"### User\\n{user}\\n### Assistant\\n{assistant}\\n" for user, assistant in history)
+    return turns + f"### User\\n{user_message}\\n### Assistant\\n"
+
+
+def clean_chat_completion(text: str) -> str:
+    for marker in ("\\n### User", "\\n<|end_example|>", "\\n### Assistant"):
+        if marker in text:
+            text = text.split(marker, 1)[0]
+    return text.strip()
+
+
+def chat(checkpoint: str, max_new_tokens: int = 160, temperature: float = 0.8):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, tokenizer = load_model(checkpoint, device)
-    print("RADIN AI local model. Type /exit to quit.")
+    history: list[tuple[str, str]] = []
+    print("RADIN AI local model. Commands: /clear, /exit")
     while True:
         try:
-            prompt = input("\nYou: ")
+            message = input("\\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             break
-        if prompt.strip() == "/exit":
+        if message == "/exit":
             break
-        ids = tokenizer.encode(prompt)
-        if not ids:
-            print("RADIN: Please enter some text.")
+        if message == "/clear":
+            history.clear()
+            print("RADIN: Conversation context cleared.")
             continue
+        if not message:
+            continue
+
+        prompt = build_chat_prompt(history, message)
+        ids = tokenizer.encode(prompt)
+        context = model.config["context"]
+        if len(ids) >= context:
+            # Keep the current user request intact; trim older turns first.
+            while history and len(tokenizer.encode(build_chat_prompt(history, message))) >= context:
+                history.pop(0)
+            ids = tokenizer.encode(build_chat_prompt(history, message))
+        if len(ids) >= context:
+            ids = ids[-(context - 1):]
         tokens = torch.tensor([ids], dtype=torch.long, device=device)
-        output = model.generate(tokens, max_new_tokens=160)
-        answer = tokenizer.decode(output[0].tolist()[len(ids):])
+        output = model.generate(tokens, max_new_tokens=max_new_tokens,
+                                temperature=temperature, top_k=40 if temperature else None)
+        answer = clean_chat_completion(tokenizer.decode(output[0].tolist()[len(ids):]))
         print(f"RADIN: {answer}")
+        history.append((message, answer))
+        # Bound stored history; model context is also clipped on every turn.
+        history = history[-12:]
 
 
 def main():
@@ -51,6 +81,8 @@ def main():
 
     chat_parser = sub.add_parser("chat", help="Chat with a local trained checkpoint")
     chat_parser.add_argument("--checkpoint", required=True)
+    chat_parser.add_argument("--max-new-tokens", type=int, default=160)
+    chat_parser.add_argument("--temperature", type=float, default=0.8)
 
     project = sub.add_parser("project", help="Inspect a local source-code project")
     project_sub = project.add_subparsers(dest="project_command", required=True)
@@ -78,7 +110,9 @@ def main():
 
     args = parser.parse_args()
     if args.command == "chat":
-        chat(args.checkpoint)
+        if args.max_new_tokens < 1 or args.temperature < 0:
+            parser.error("--max-new-tokens must be positive and --temperature non-negative")
+        chat(args.checkpoint, args.max_new_tokens, args.temperature)
     elif args.command == "project" and args.project_command == "files":
         for path in list_project_files(args.root, limit=args.limit):
             print(path)
