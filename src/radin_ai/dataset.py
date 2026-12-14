@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from collections import Counter
@@ -10,7 +11,7 @@ from pathlib import Path
 
 ALLOWED_LICENSES = {
     "MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
-    "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "Unlicense", "Public-Domain",
+    "CC0-1.0", "CC-BY-4.0", "Unlicense", "Public-Domain",
 }
 SECRET_PATTERNS = [
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
@@ -46,21 +47,17 @@ def validate_jsonl(path: str | Path, allowed_licenses: set[str] | None = None) -
         if license_id not in allowed:
             errors.append(f"line {line_number}: license is not allowlisted: {license_id}")
             continue
-        text = item["prompt"].strip() + "\n" + item["completion"].strip()
-        if any(pattern.search(text) for pattern in SECRET_PATTERNS):
+        prompt, completion = item["prompt"].strip(), item["completion"].strip()
+        if any(pattern.search(prompt + "\n" + completion) for pattern in SECRET_PATTERNS):
             errors.append(f"line {line_number}: possible secret detected; record rejected")
             continue
-        digest = (item["prompt"].strip(), item["completion"].strip())
+        digest = (prompt, completion)
         if digest in seen:
             errors.append(f"line {line_number}: duplicate prompt/completion pair")
             continue
         seen.add(digest)
-        accepted.append({
-            "prompt": item["prompt"].strip(),
-            "completion": item["completion"].strip(),
-            "source": item["source"].strip(),
-            "license": license_id,
-        })
+        accepted.append({"prompt": prompt, "completion": completion,
+                         "source": item["source"].strip(), "license": license_id})
         license_counts[license_id] += 1
     return {"accepted": accepted, "errors": errors, "license_counts": dict(license_counts)}
 
@@ -72,13 +69,25 @@ def build_corpus(input_path: str | Path, output_path: str | Path) -> dict:
     if not report["accepted"]:
         raise ValueError("Dataset contains no accepted records")
     chunks = []
+    manifest_records = []
     for item in report["accepted"]:
+        sample = item["prompt"] + "\n" + item["completion"]
+        digest = hashlib.sha256(sample.encode("utf-8")).hexdigest()
+        manifest_records.append({
+            "source": item["source"], "license": item["license"], "sha256": digest
+        })
         chunks.append("### User\n" + item["prompt"] + "\n### Assistant\n" +
                       item["completion"] + "\n<|end_example|>\n")
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(chunks), encoding="utf-8")
-    return {"records": len(chunks), "output": str(output), "license_counts": report["license_counts"]}
+    manifest = output.with_suffix(output.suffix + ".manifest.json")
+    manifest.write_text(
+        json.dumps({"records": manifest_records}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return {"records": len(chunks), "output": str(output), "manifest": str(manifest),
+            "license_counts": report["license_counts"]}
 
 
 def main():
@@ -98,6 +107,7 @@ def main():
             raise SystemExit("Refusing to build a corpus while rejected records remain")
         result = build_corpus(args.input, args.build)
         print(f"wrote {result['records']} records to {result['output']}")
+        print(f"wrote provenance manifest to {result['manifest']}")
 
 
 if __name__ == "__main__":
