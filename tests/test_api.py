@@ -42,3 +42,44 @@ def test_release_asset_url_is_pinned_to_official_repository(monkeypatch):
 def test_release_asset_url_rejects_unknown_asset():
     with pytest.raises(ValueError, match="Unsupported"):
         api._release_asset_url("untrusted.bin")
+
+
+
+def test_release_checkpoint_download_verifies_hashes(monkeypatch, tmp_path):
+    import hashlib
+    import json
+
+    checkpoint_bytes = b"experimental checkpoint"
+    vocab_bytes = b'{"type":"byte","vocab_size":256}'
+    manifest = {
+        "radin.pt": {"sha256": hashlib.sha256(checkpoint_bytes).hexdigest()},
+        "radin.vocab.json": {"sha256": hashlib.sha256(vocab_bytes).hexdigest()},
+    }
+    assets = {
+        "SHA256SUMS.json": json.dumps(manifest).encode("utf-8"),
+        "radin.pt": checkpoint_bytes,
+        "radin.vocab.json": vocab_bytes,
+    }
+    monkeypatch.setattr(api, "_read_release_asset", lambda name, limit: assets[name])
+    checkpoint = tmp_path / "radin.pt"
+    api._download_release_checkpoint(checkpoint)
+    assert checkpoint.read_bytes() == checkpoint_bytes
+    assert checkpoint.with_suffix(".vocab.json").read_bytes() == vocab_bytes
+
+
+def test_release_checkpoint_download_rejects_hash_mismatch(monkeypatch, tmp_path):
+    import json
+
+    assets = {
+        "SHA256SUMS.json": json.dumps({
+            "radin.pt": {"sha256": "0" * 64},
+            "radin.vocab.json": {"sha256": "1" * 64},
+        }).encode("utf-8"),
+        "radin.pt": b"tampered",
+        "radin.vocab.json": b"vocab",
+    }
+    monkeypatch.setattr(api, "_read_release_asset", lambda name, limit: assets[name])
+    checkpoint = tmp_path / "radin.pt"
+    with pytest.raises(ValueError, match="SHA-256 verification failed"):
+        api._download_release_checkpoint(checkpoint)
+    assert not checkpoint.exists()
