@@ -21,3 +21,31 @@ def test_generation_adds_tokens():
     model = TinyTransformer(vocab_size=12, width=32, heads=4, layers=1, context=16, dropout=0)
     result = model.generate(torch.tensor([[1, 2, 3]]), max_new_tokens=4)
     assert result.shape == (1, 7)
+
+
+def test_generation_greedy_is_repeatable():
+    model = TinyTransformer(vocab_size=12, width=32, heads=4, layers=1, context=16, dropout=0)
+    prompt = torch.tensor([[1, 2, 3]])
+    first = model.generate(prompt.clone(), max_new_tokens=5, temperature=0)
+    second = model.generate(prompt.clone(), max_new_tokens=5, temperature=0)
+    assert torch.equal(first, second)
+
+
+def test_model_rejects_wrong_input_rank():
+    model = TinyTransformer(vocab_size=12, width=32, heads=4, layers=1, context=16, dropout=0)
+    try:
+        model(torch.tensor([1, 2, 3]))
+    except ValueError as error:
+        assert "shape" in str(error)
+    else:
+        raise AssertionError("Expected invalid input shape to be rejected")
+
+
+def test_generation_rejects_empty_prompt():
+    model = TinyTransformer(vocab_size=12, width=32, heads=4, layers=1, context=16, dropout=0)
+    try:
+        model.generate(torch.empty((1, 0), dtype=torch.long))
+    except ValueError as error:
+        assert "non-empty" in str(error)
+    else:
+        raise AssertionError("Expected empty prompt to be rejected")
