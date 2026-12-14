@@ -86,3 +86,33 @@ def test_sft_rejects_mismatched_pretrained_checkpoint(tmp_path):
         train_sft(str(dataset), str(tmp_path / "out.pt"), steps=1, context=96,
                   batch_size=1, width=8, heads=2, layers=1,
                   init_checkpoint=str(base_path))
+
+
+def test_sft_resume_continues_step_counter_and_preserves_base_hash(tmp_path):
+    import json
+    import torch
+    from radin_ai.model import TinyTransformer
+    from radin_ai.sft import train_sft
+
+    rows = [
+        {"prompt": f"Return number {i}.", "completion": f"def answer(): return {i}",
+         "source": "self-written test fixture", "license": "MIT"}
+        for i in range(4)
+    ]
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    config = {"vocab_size": 256, "width": 8, "heads": 2, "layers": 1,
+              "context": 96, "dropout": 0.1}
+    base = TinyTransformer(**config)
+    base_path = tmp_path / "base.pt"
+    torch.save({"config": base.config, "state_dict": base.state_dict()}, base_path)
+    output = tmp_path / "sft.pt"
+    train_sft(str(dataset), str(output), steps=1, context=96, batch_size=1,
+              width=8, heads=2, layers=1, init_checkpoint=str(base_path))
+    first = torch.load(output, map_location="cpu", weights_only=True)
+    train_sft(str(dataset), str(output), steps=2, context=96, batch_size=1,
+              width=8, heads=2, layers=1, resume=True)
+    resumed = torch.load(output, map_location="cpu", weights_only=True)
+    assert first["step"] == 1
+    assert resumed["step"] == 3
+    assert resumed["initial_checkpoint_sha256"] == first["initial_checkpoint_sha256"]
