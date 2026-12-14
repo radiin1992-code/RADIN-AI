@@ -25,7 +25,10 @@ class CharTokenizer:
     def decode(self, ids: list[int]) -> str:
         return "".join(self.vocabulary[i] for i in ids if 0 <= i < len(self.vocabulary))
     def save(self, path: str | Path) -> None:
-        Path(path).write_text(json.dumps(self.vocabulary, ensure_ascii=False), encoding="utf-8")
+        target = Path(path)
+        temporary = target.with_name(target.name + ".tmp")
+        temporary.write_text(json.dumps(self.vocabulary, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(target)
 
 class ByteTokenizer:
     """UTF-8 byte tokenizer with a fixed 256-token vocabulary."""
@@ -36,7 +39,10 @@ class ByteTokenizer:
     def decode(self, ids: list[int]) -> str:
         return bytes(i for i in ids if 0 <= i <= 255).decode("utf-8", errors="replace")
     def save(self, path: str | Path) -> None:
-        Path(path).write_text(json.dumps({"type": "byte", "vocab_size": 256}), encoding="utf-8")
+        target = Path(path)
+        temporary = target.with_name(target.name + ".tmp")
+        temporary.write_text(json.dumps({"type": "byte", "vocab_size": 256}), encoding="utf-8")
+        temporary.replace(target)
 
 def load_tokenizer(path: str | Path):
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
