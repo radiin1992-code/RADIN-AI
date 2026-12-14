@@ -66,6 +66,9 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
             raise ValueError("Resume configuration differs from saved checkpoint")
         if saved.get("corpus_sha256") != corpus_fingerprint(text):
             raise ValueError("Training corpus changed; resume requires the exact original corpus")
+        expected_tokenizer_hash = saved.get("tokenizer_sha256")
+        if expected_tokenizer_hash and hashlib.sha256(vocab_path.read_bytes()).hexdigest() != expected_tokenizer_hash:
+            raise ValueError("Tokenizer file does not match the saved checkpoint")
         model.load_state_dict(saved["state_dict"])
         if "optimizer_state" in saved:
             optimizer.load_state_dict(saved["optimizer_state"])
@@ -117,11 +120,13 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
 
     temporary_checkpoint = out.with_name(out.name + ".tmp")
     tokenizer.save(vocab_path)
+    tokenizer_hash = hashlib.sha256(vocab_path.read_bytes()).hexdigest()
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed,
                 "torch_rng_state": torch.get_rng_state(),
                 "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
-                "corpus_sha256": corpus_fingerprint(text)}, temporary_checkpoint)
+                "corpus_sha256": corpus_fingerprint(text),
+                "tokenizer_sha256": tokenizer_hash}, temporary_checkpoint)
     temporary_checkpoint.replace(out)
     print(f"Saved checkpoint: {out}")
     print(f"Saved vocabulary: {vocab_path}")
