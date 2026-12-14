@@ -147,6 +147,7 @@ def apply_file_change(root: str | Path, relative_path: str, new_text: str,
     """
     import hashlib
     import os
+    import tempfile
 
     if not confirmed:
         raise PermissionError("Explicit confirmation is required to apply a file change")
@@ -169,15 +170,28 @@ def apply_file_change(root: str | Path, relative_path: str, new_text: str,
     if actual_hash != expected_sha256.lower():
         raise RuntimeError("File changed since review; refusing to overwrite it")
     backup_root = base / ".radin-backups"
+    if backup_root.is_symlink():
+        raise ValueError("Backup directory cannot be a symlink")
     backup_root.mkdir(exist_ok=True)
+    if backup_root.resolve().parent != base:
+        raise ValueError("Backup directory must remain inside the project root")
     backup_name = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()[:16] + "." + actual_hash[:16] + ".bak"
     backup = backup_root / backup_name
-    if not backup.exists():
+    if backup.is_symlink():
+        raise ValueError("Backup target cannot be a symlink")
+    if backup.exists():
+        if hashlib.sha256(backup.read_bytes()).hexdigest() != actual_hash:
+            raise RuntimeError("Existing backup does not match the reviewed original file")
+    else:
         backup.write_bytes(current)
 
-    temporary = target.with_name(target.name + ".radin-tmp")
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".radin-", suffix=".tmp", dir=target.parent)
+    temporary = Path(temporary_name)
     try:
-        temporary.write_bytes(encoded)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temporary, target)
     finally:
         if temporary.exists():
