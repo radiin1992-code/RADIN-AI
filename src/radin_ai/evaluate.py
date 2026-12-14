@@ -22,22 +22,37 @@ def evaluate(checkpoint: str, text_path: str, batch_size: int = 16) -> dict[str,
     ids = tokenizer.encode(text)
     context = model.config["context"]
     if len(ids) <= context:
-        raise ValueError(f"Evaluation corpus must contain more than {context} known characters")
+        raise ValueError(f"Evaluation corpus must contain more than {context} tokens")
     data = torch.tensor(ids, dtype=torch.long)
-    losses = []
+
+    # Non-overlapping windows ensure every next-token target is counted exactly once.
+    buckets: dict[int, list[torch.Tensor]] = {}
+    for start in range(0, len(data) - 1, context):
+        window = data[start:start + context + 1]
+        if window.numel() >= 2:
+            buckets.setdefault(window.numel(), []).append(window)
+
+    total_loss = 0.0
+    total_tokens = 0
     model.eval()
-    for start in range(0, len(data) - context, batch_size):
-        windows = [data[i:i + context + 1] for i in range(start, min(start + batch_size, len(data) - context))]
-        if not windows:
-            continue
-        batch = torch.stack(windows).to(device)
-        logits = model(batch[:, :-1])
-        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), batch[:, 1:].reshape(-1), reduction="sum")
-        losses.append((loss.item(), batch[:, 1:].numel()))
-    total_loss = sum(item[0] for item in losses)
-    total_tokens = sum(item[1] for item in losses)
+    for windows in buckets.values():
+        for offset in range(0, len(windows), batch_size):
+            batch = torch.stack(windows[offset:offset + batch_size]).to(device)
+            logits = model(batch[:, :-1])
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)),
+                batch[:, 1:].reshape(-1),
+                reduction="sum",
+            )
+            total_loss += loss.item()
+            total_tokens += batch[:, 1:].numel()
+
     mean_loss = total_loss / total_tokens
-    return {"loss": mean_loss, "perplexity": math.exp(min(mean_loss, 80.0)), "tokens": float(total_tokens)}
+    return {
+        "loss": mean_loss,
+        "perplexity": math.exp(min(mean_loss, 80.0)),
+        "tokens": float(total_tokens),
+    }
 
 
 def main():
