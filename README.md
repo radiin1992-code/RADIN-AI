@@ -89,6 +89,16 @@ radin project diff --root /path/to/project --path src/app.py --replacement /tmp/
 
 These commands are read-only. The workspace can propose unified diffs for review, but it does not apply generated patches or execute project commands.
 
+To apply a reviewed replacement, first inspect the diff and compute the current file hash:
+
+```bash
+sha256sum src/app.py
+radin project diff --root . --path src/app.py --replacement /tmp/app.py
+radin project apply --root . --path src/app.py --replacement /tmp/app.py --expected-sha256 <reviewed-sha256> --confirm
+```
+
+Applying requires the explicit `--confirm` flag and the exact SHA-256 of the reviewed original file. A content-addressed backup is saved under `.radin-backups/`; if the file changed after review, the operation refuses to overwrite it. This applies only the selected text file and never runs code or shell commands.
+
 ## Roadmap
 
 1. [x] Initial Transformer, local training, and inference.
