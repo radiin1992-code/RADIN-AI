@@ -105,8 +105,12 @@ def build_corpus(input_path: str | Path, output_path: str | Path) -> dict:
         temporary_output, temporary_manifest = temporary_paths
         temporary_output.write_text("\n".join(chunks), encoding="utf-8")
         temporary_manifest.write_text(manifest_text, encoding="utf-8")
-        temporary_manifest.replace(manifest)
-        temporary_output.replace(output)
+        os.link(temporary_manifest, manifest)
+        try:
+            os.link(temporary_output, output)
+        except Exception:
+            manifest.unlink(missing_ok=True)
+            raise
     finally:
         for temporary_path in temporary_paths:
             temporary_path.unlink(missing_ok=True)
