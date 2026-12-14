@@ -5,8 +5,13 @@ This API deliberately fails closed when no compatible checkpoint is available.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import tempfile
 import threading
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +35,69 @@ _model: Any = None
 _tokenizer: Any = None
 _model_error: str | None = None
 _lock = threading.Lock()
+
+_RELEASE_BASE = "https://github.com/radiin1992-code/RADIN-AI/releases/download/radin-experimental"
+_MAX_CHECKPOINT_BYTES = 50 * 1024 * 1024
+_MAX_VOCAB_BYTES = 1024 * 1024
+
+
+def _release_asset_url(name: str) -> str:
+    base = os.getenv("RADIN_MODEL_RELEASE_BASE", _RELEASE_BASE).rstrip("/")
+    parsed = urllib.parse.urlsplit(base)
+    if (parsed.scheme != "https" or parsed.hostname != "github.com"
+            or parsed.path != "/radiin1992-code/RADIN-AI/releases/download/radin-experimental"):
+        raise ValueError("RADIN_MODEL_RELEASE_BASE must point to the official RADIN experimental GitHub release")
+    if name not in {"SHA256SUMS.json", "radin.pt", "radin.vocab.json"}:
+        raise ValueError("Unsupported release asset")
+    return f"{base}/{name}"
+
+
+def _read_release_asset(name: str, limit: int) -> bytes:
+    request = urllib.request.Request(
+        _release_asset_url(name),
+        headers={"User-Agent": "RADIN-AI-model-loader/1.0", "Accept": "application/octet-stream"},
+    )
+    with urllib.request.urlopen(request, timeout=45) as response:
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"Release asset exceeds the {limit}-byte safety limit")
+    return data
+
+
+def _download_release_checkpoint(checkpoint: Path) -> None:
+    """Fetch only official, checksum-verified model assets from the pinned RADIN release."""
+    manifest_bytes = _read_release_asset("SHA256SUMS.json", 64 * 1024)
+    manifest = json.loads(manifest_bytes.decode("utf-8"))
+    checkpoint_name = checkpoint.name
+    vocab_path = checkpoint.with_suffix(".vocab.json")
+    expected_names = {checkpoint_name, vocab_path.name}
+    for name in expected_names:
+        entry = manifest.get(name)
+        if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str):
+            raise ValueError(f"Release manifest is missing a SHA-256 entry for {name}")
+        expected = entry["sha256"]
+        if len(expected) != 64 or any(ch not in "0123456789abcdef" for ch in expected.lower()):
+            raise ValueError(f"Release manifest has an invalid SHA-256 for {name}")
+
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    for name, target, limit in (
+        (checkpoint_name, checkpoint, _MAX_CHECKPOINT_BYTES),
+        (vocab_path.name, vocab_path, _MAX_VOCAB_BYTES),
+    ):
+        data = _read_release_asset(name, limit)
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != manifest[name]["sha256"].lower():
+            raise ValueError(f"SHA-256 verification failed for release asset {name}")
+        descriptor, temporary_name = tempfile.mkstemp(prefix=f".{name}.", suffix=".tmp", dir=target.parent)
+        try:
+            with os.fdopen(descriptor, "wb") as file:
+                file.write(data)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporary_name, target)
+        finally:
+            if os.path.exists(temporary_name):
+                os.unlink(temporary_name)
 
 
 class Turn(BaseModel):
@@ -56,16 +124,17 @@ def _load() -> None:
     if not checkpoint:
         _model_error = "RADIN_CHECKPOINT is not configured; upload a trained checkpoint."
         return
-    if not Path(checkpoint).is_file():
-        _model_error = "Configured RADIN checkpoint file does not exist."
-        return
+    checkpoint_path = Path(checkpoint)
     try:
+        vocab_path = checkpoint_path.with_suffix(".vocab.json")
+        if not checkpoint_path.is_file() or not vocab_path.is_file():
+            _download_release_checkpoint(checkpoint_path)
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         _model, _tokenizer = load_model(checkpoint, device)
         _model_error = None
     except Exception as exc:
-        _model_error = f"Checkpoint could not be loaded: {type(exc).__name__}"
+        _model_error = f"Checkpoint setup failed: {type(exc).__name__}: {exc}"
 
 
 @app.on_event("startup")
