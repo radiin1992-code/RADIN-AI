@@ -66,6 +66,9 @@ def main():
     diff_parser.add_argument("--root", default=".")
     diff_parser.add_argument("--path", required=True, help="Existing project-relative file")
     diff_parser.add_argument("--replacement", required=True, help="Path to replacement UTF-8 text")
+    review_parser = project_sub.add_parser("review", help="Run a read-only Python security review")
+    review_parser.add_argument("--root", default=".")
+    review_parser.add_argument("--limit", type=int, default=300)
     apply_parser = project_sub.add_parser("apply", help="Apply a reviewed replacement with explicit confirmation")
     apply_parser.add_argument("--root", default=".")
     apply_parser.add_argument("--path", required=True)
@@ -85,6 +88,13 @@ def main():
         replacement = Path(args.replacement).read_text(encoding="utf-8")
         patch = propose_file_change(args.root, args.path, replacement)
         print(patch, end="")
+    elif args.command == "project" and args.project_command == "review":
+        import json
+        from .review import review_project
+        findings = review_project(args.root, args.limit)
+        print(json.dumps({"finding_count": len(findings), "findings": findings}, indent=2))
+        if any(item["severity"] in {"high", "error"} for item in findings):
+            raise SystemExit(1)
     elif args.command == "project" and args.project_command == "apply":
         replacement = Path(args.replacement).read_text(encoding="utf-8")
         result = apply_file_change(args.root, args.path, replacement,
