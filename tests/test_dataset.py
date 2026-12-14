@@ -26,7 +26,7 @@ def test_dataset_validator_rejects_possible_secrets(tmp_path):
     assert validate_jsonl(source)["accepted"] == []
 
 
-def test_corpus_builder_refuses_any_rejected_records(tmp_path):
+def test_corpus_builder_writes_corpus_and_manifest(tmp_path):
     source = tmp_path / "records.jsonl"
     row = {"prompt": "hello", "completion": "world", "source": "self-written", "license": "MIT"}
     source.write_text(json.dumps(row), encoding="utf-8")
