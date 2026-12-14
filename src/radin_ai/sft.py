@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import random
 from pathlib import Path
 
@@ -48,7 +49,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
               batch_size: int = 8, learning_rate: float = 1e-4, width: int = 128,
               heads: int = 4, layers: int = 4, seed: int = 42,
               init_checkpoint: str | None = None, resume: bool = False):
-    if steps < 1 or context < 16 or batch_size < 1 or learning_rate <= 0:
+    if (steps < 1 or context < 16 or batch_size < 1 or
+            not math.isfinite(learning_rate) or learning_rate <= 0):
         raise ValueError("Invalid SFT training settings")
     if resume and init_checkpoint:
         raise ValueError("Choose either --resume or --init-checkpoint, not both")
@@ -102,6 +104,12 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
             optimizer.load_state_dict(saved["optimizer_state"])
         start_step = int(saved.get("step", 0))
         initial_hash = saved.get("initial_checkpoint_sha256")
+        if "python_rng_state" in saved:
+            random.setstate(saved["python_rng_state"])
+        if "torch_rng_state" in saved:
+            torch.set_rng_state(saved["torch_rng_state"].cpu())
+        if torch.cuda.is_available() and saved.get("cuda_rng_states"):
+            torch.cuda.set_rng_state_all(saved["cuda_rng_states"])
 
     def sample_batch(pool):
         chosen = random.choices(pool, k=batch_size)
@@ -145,12 +153,15 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
     temporary = out.with_name(out.name + ".tmp")
     if init_checkpoint:
         initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest()
+    tokenizer.save(out.with_suffix(".vocab.json"))
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": final_step,
+                "python_rng_state": random.getstate(),
+                "torch_rng_state": torch.get_rng_state(),
+                "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
                 "task": "instruction_sft", "corpus_sha256": corpus_hash,
                 "initial_checkpoint_sha256": initial_hash}, temporary)
     temporary.replace(out)
-    tokenizer.save(out.with_suffix(".vocab.json"))
     print(f"Saved SFT checkpoint: {out}")
     print(f"Device: {device}")
 
