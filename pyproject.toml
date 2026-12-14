@@ -9,7 +9,7 @@ description = "Local-first AI coding assistant and from-scratch Transformer rese
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = ["torch>=2.1"]
+dependencies = ["torch>=2.1", "numpy>=1.26,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
