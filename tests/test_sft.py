@@ -100,7 +100,7 @@ def test_sft_resume_continues_step_counter_and_preserves_base_hash(tmp_path):
         for i in range(4)
     ]
     dataset = tmp_path / "train.jsonl"
-    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     config = {"vocab_size": 256, "width": 8, "heads": 2, "layers": 1,
               "context": 96, "dropout": 0.1}
     base = TinyTransformer(**config)
