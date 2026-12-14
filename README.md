@@ -87,7 +87,7 @@ radin project context --root /path/to/project --query "authentication login sess
 radin project diff --root /path/to/project --path src/app.py --replacement /tmp/app.py
 ```
 
-These commands are read-only. The workspace can propose unified diffs for review, but it does not apply generated patches or execute project commands.
+Project inventory, search, context retrieval, and diff generation are read-only. The separate apply command can replace one existing text file only after explicit confirmation and a matching SHA-256 review hash. It creates a backup and never executes project commands.
 
 To apply a reviewed replacement, first inspect the diff and compute the current file hash:
 
@@ -107,7 +107,7 @@ Applying requires the explicit `--confirm` flag and the exact SHA-256 of the rev
 4. [x] Read-only project indexing and bounded context retrieval.
 5. [ ] Curated coding dataset and instruction fine-tuning.
 6. [ ] Published coding, debugging, and repository-level benchmarks.
-7. [ ] Approval-gated patch application and isolated test execution.
+7. [x] Approval-gated single-file patch application with backups and stale-file protection; [ ] isolated test execution.
 8. [ ] Quantized inference and Android-friendly interface.
 
 ## Safety
