@@ -76,3 +76,9 @@ def test_generate_restores_training_mode():
     model.train()
     model.generate(torch.tensor([[1, 2]]), max_new_tokens=1, temperature=0)
     assert model.training
+
+
+def test_corpus_fingerprint_changes_when_training_text_changes():
+    from radin_ai.train import corpus_fingerprint
+    assert corpus_fingerprint("same") == corpus_fingerprint("same")
+    assert corpus_fingerprint("same") != corpus_fingerprint("changed")
