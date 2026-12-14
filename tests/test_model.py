@@ -167,3 +167,14 @@ def test_byte_tokenizer_loader_checks_declared_vocabulary_size(tmp_path):
     path.write_text(json.dumps({"type": "byte", "vocab_size": 12}), encoding="utf-8")
     with pytest.raises(ValueError, match="Unsupported"):
         load_tokenizer(path)
+
+
+
+def test_byte_tokenizer_rejects_out_of_range_and_non_integer_ids():
+    import pytest
+    from radin_ai.tokenizer import ByteTokenizer
+
+    tokenizer = ByteTokenizer()
+    for invalid in ([256], [-1], [1.5], [True]):
+        with pytest.raises(ValueError, match="outside"):
+            tokenizer.decode(invalid)
