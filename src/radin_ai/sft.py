@@ -6,7 +6,9 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import random
+import tempfile
 from pathlib import Path
 
 import torch
@@ -154,21 +156,28 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    temporary = out.with_name(out.name + ".tmp")
     if init_checkpoint:
         initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest()
     vocab_path = out.with_suffix(".vocab.json")
     tokenizer.save(vocab_path)
     tokenizer_hash = hashlib.sha256(vocab_path.read_bytes()).hexdigest()
-    torch.save({"config": model.config, "state_dict": model.state_dict(),
-                "optimizer_state": optimizer.state_dict(), "step": final_step,
-                "python_rng_state": random.getstate(),
-                "torch_rng_state": torch.get_rng_state(),
-                "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
-                "task": "instruction_sft", "corpus_sha256": corpus_hash,
-                "initial_checkpoint_sha256": initial_hash,
-                "tokenizer_sha256": tokenizer_hash}, temporary)
-    temporary.replace(out)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{out.name}.", suffix=".tmp", dir=out.parent
+    )
+    os.close(descriptor)
+    temporary = Path(temporary_name)
+    try:
+        torch.save({"config": model.config, "state_dict": model.state_dict(),
+                    "optimizer_state": optimizer.state_dict(), "step": final_step,
+                    "python_rng_state": random.getstate(),
+                    "torch_rng_state": torch.get_rng_state(),
+                    "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
+                    "task": "instruction_sft", "corpus_sha256": corpus_hash,
+                    "initial_checkpoint_sha256": initial_hash,
+                    "tokenizer_sha256": tokenizer_hash}, temporary)
+        os.replace(temporary, out)
+    finally:
+        temporary.unlink(missing_ok=True)
     print(f"Saved SFT checkpoint: {out}")
     print(f"Device: {device}")
 
