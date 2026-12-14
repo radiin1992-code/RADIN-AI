@@ -10,13 +10,13 @@ import torch
 import torch.nn.functional as F
 
 from .model import TinyTransformer
-from .tokenizer import CharTokenizer
+from .tokenizer import ByteTokenizer, CharTokenizer, load_tokenizer
 
 
 def train(text_path: str, output_path: str, steps: int = 300, context: int = 128,
           batch_size: int = 32, learning_rate: float = 3e-4, width: int = 128,
           heads: int = 4, layers: int = 4, dropout: float = 0.1, seed: int = 42,
-          eval_interval: int = 50, resume: bool = False):
+          eval_interval: int = 50, resume: bool = False, tokenizer_kind: str = "byte"):
     if steps < 1 or context < 2 or batch_size < 1 or learning_rate <= 0 or eval_interval < 1:
         raise ValueError("Invalid training settings")
 
@@ -26,7 +26,9 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
         torch.cuda.manual_seed_all(seed)
 
     text = Path(text_path).read_text(encoding="utf-8")
-    tokenizer = CharTokenizer.from_text(text)
+    if tokenizer_kind not in ("byte", "char"):
+        raise ValueError("tokenizer_kind must be byte or char")
+    tokenizer = ByteTokenizer() if tokenizer_kind == "byte" else CharTokenizer.from_text(text)
     data = torch.tensor(tokenizer.encode(text), dtype=torch.long)
     if len(data) < context * 2 + 2:
         raise ValueError(f"Corpus must contain at least {context * 2 + 2} characters")
@@ -54,8 +56,10 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
         if "optimizer_state" in saved:
             optimizer.load_state_dict(saved["optimizer_state"])
         start_step = int(saved.get("step", 0))
-        tokenizer = CharTokenizer.load(vocab_path)
-        if tokenizer.vocabulary != CharTokenizer.from_text(text).vocabulary:
+        tokenizer = load_tokenizer(vocab_path)
+        if tokenizer.kind != tokenizer_kind:
+            raise ValueError("Tokenizer type differs from saved checkpoint")
+        if tokenizer_kind == "char" and tokenizer.vocabulary != CharTokenizer.from_text(text).vocabulary:
             raise ValueError("Corpus vocabulary changed; resume with the original corpus")
 
     def get_batch(source: torch.Tensor):
@@ -116,6 +120,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--tokenizer", choices=["byte", "char"], default="byte")
     args = parser.parse_args()
     train(args.text, args.out, args.steps, args.context, args.batch_size,
           args.learning_rate, args.width, args.heads, args.layers, args.dropout,
