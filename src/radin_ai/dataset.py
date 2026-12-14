@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -92,16 +94,22 @@ def build_corpus(input_path: str | Path, output_path: str | Path) -> dict:
     manifest_text = json.dumps(
         {"records": manifest_records}, indent=2, ensure_ascii=False
     )
-    temporary_output = output.with_name(output.name + ".tmp")
-    temporary_manifest = manifest.with_name(manifest.name + ".tmp")
+    temporary_paths: list[Path] = []
     try:
+        for destination in (output, manifest):
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
+            )
+            os.close(descriptor)
+            temporary_paths.append(Path(temporary_name))
+        temporary_output, temporary_manifest = temporary_paths
         temporary_output.write_text("\n".join(chunks), encoding="utf-8")
         temporary_manifest.write_text(manifest_text, encoding="utf-8")
         temporary_manifest.replace(manifest)
         temporary_output.replace(output)
     finally:
-        temporary_output.unlink(missing_ok=True)
-        temporary_manifest.unlink(missing_ok=True)
+        for temporary_path in temporary_paths:
+            temporary_path.unlink(missing_ok=True)
     return {"records": len(chunks), "output": str(output), "manifest": str(manifest),
             "license_counts": report["license_counts"]}
 
