@@ -143,3 +143,12 @@ See [MODEL_CARD.md](MODEL_CARD.md) for intended use, training-data policy, evalu
 ## License
 
 Original source code: MIT. Model weights and training datasets require separate provenance and license records.
+
+
+## Reproducible checkpoint training workflow
+
+A manually triggered GitHub Actions workflow is available at **Actions → Train RADIN Checkpoint → Run workflow**. Before running it, add a reviewed `data/curated.jsonl` file (or choose another repository JSONL path) with at least two records containing non-empty `prompt`, `completion`, `source`, and `license` fields. Only the repository's conservative license allowlist is accepted. Verify every source's actual terms and provenance yourself; an allowlisted identifier does not prove that a dataset is correctly licensed.
+
+The workflow rejects malformed rows, duplicates, common exposed-secret patterns, missing datasets, and the repository's tiny smoke-test instruction file. It then runs a small CPU pretraining pass, instruction fine-tunes the same architecture, checks that the checkpoint and tokenizer fingerprints match, and publishes a 14-day `RADIN-trained-checkpoint` artifact with SHA-256 metadata and a source/license manifest.
+
+**Important:** this creates an experimental, small research checkpoint only. It does not create a Claude-level assistant, and a successful workflow does not establish coding quality. The artifact is not automatically deployed to Render. The current Render service has no checkpoint file or persistent model storage configured; do not treat `/health` as ready until a real checkpoint and its matching vocabulary are deliberately installed at the configured path.
