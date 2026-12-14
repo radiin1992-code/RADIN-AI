@@ -11,12 +11,12 @@ on:
       pretrain_steps:
         description: "CPU pretraining steps (experimental model only)"
         required: true
-        default: "500"
+        default: "200"
         type: string
       sft_steps:
         description: "CPU instruction fine-tuning steps"
         required: true
-        default: "300"
+        default: "200"
         type: string
 
 permissions:
@@ -84,13 +84,13 @@ jobs:
         env:
           STEPS: ${{ inputs.pretrain_steps }}
         run: |
-          python -m radin_ai.train --text build-data/corpus.txt --out checkpoints/radin-base.pt --steps "$STEPS" --context 128 --batch-size 8 --width 64 --heads 4 --layers 2 --dropout 0.1 --tokenizer byte
+          python -m radin_ai.train --text build-data/corpus.txt --out checkpoints/radin-base.pt --steps "$STEPS" --context 512 --batch-size 8 --width 64 --heads 4 --layers 2 --dropout 0.1 --tokenizer byte
       - name: Instruction fine-tune
         env:
           STEPS: ${{ inputs.sft_steps }}
           DATASET_PATH: ${{ inputs.dataset_path }}
         run: |
-          python -m radin_ai.sft --data "$DATASET_PATH" --out checkpoints/radin.pt --steps "$STEPS" --context 128 --batch-size 4 --width 64 --heads 4 --layers 2 --init-checkpoint checkpoints/radin-base.pt
+          python -m radin_ai.sft --data "$DATASET_PATH" --out checkpoints/radin.pt --steps "$STEPS" --context 512 --batch-size 4 --width 64 --heads 4 --layers 2 --init-checkpoint checkpoints/radin-base.pt
       - name: Verify checkpoint and tokenizer pair
         run: |
           python - <<'PY'
