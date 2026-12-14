@@ -9,6 +9,7 @@ import torch
 
 from .model import TinyTransformer
 from .tokenizer import load_tokenizer
+from .workspace import build_project_context, list_project_files
 
 
 def load_model(checkpoint: str, device: str):
@@ -47,11 +48,29 @@ def chat(checkpoint: str):
 def main():
     parser = argparse.ArgumentParser(prog="radin")
     sub = parser.add_subparsers(dest="command", required=True)
+
     chat_parser = sub.add_parser("chat", help="Chat with a local trained checkpoint")
     chat_parser.add_argument("--checkpoint", required=True)
+
+    project = sub.add_parser("project", help="Inspect a local source-code project")
+    project_sub = project.add_subparsers(dest="project_command", required=True)
+    files_parser = project_sub.add_parser("files", help="List supported project text files")
+    files_parser.add_argument("--root", default=".")
+    files_parser.add_argument("--limit", type=int, default=300)
+    context_parser = project_sub.add_parser("context", help="Retrieve relevant project context")
+    context_parser.add_argument("--root", default=".")
+    context_parser.add_argument("--query", required=True)
+    context_parser.add_argument("--max-files", type=int, default=8)
+    context_parser.add_argument("--max-chars", type=int, default=24000)
+
     args = parser.parse_args()
     if args.command == "chat":
         chat(args.checkpoint)
+    elif args.command == "project" and args.project_command == "files":
+        for path in list_project_files(args.root, limit=args.limit):
+            print(path)
+    elif args.command == "project" and args.project_command == "context":
+        print(build_project_context(args.root, args.query, args.max_files, args.max_chars))
 
 
 if __name__ == "__main__":
