@@ -5,6 +5,7 @@ from radin_ai import api
 
 
 def test_health_reports_setup_required_without_checkpoint(monkeypatch):
+    monkeypatch.setattr(api, "_ensure_loaded", lambda: None)
     monkeypatch.setattr(api, "_model", None)
     monkeypatch.setattr(api, "_tokenizer", None)
     monkeypatch.setattr(api, "_model_error", "checkpoint missing")
@@ -14,6 +15,7 @@ def test_health_reports_setup_required_without_checkpoint(monkeypatch):
 
 
 def test_chat_fails_closed_when_model_is_not_loaded(monkeypatch):
+    monkeypatch.setattr(api, "_ensure_loaded", lambda: None)
     monkeypatch.setattr(api, "_model", None)
     monkeypatch.setattr(api, "_tokenizer", None)
     monkeypatch.setattr(api, "_model_error", "checkpoint missing")
@@ -83,3 +85,22 @@ def test_release_checkpoint_download_rejects_hash_mismatch(monkeypatch, tmp_path
     with pytest.raises(ValueError, match="SHA-256 verification failed"):
         api._download_release_checkpoint(checkpoint)
     assert not checkpoint.exists()
+
+
+
+def test_model_bootstrap_retries_after_cooldown(monkeypatch):
+    attempts = []
+    clock = [100.0]
+    monkeypatch.setattr(api, "_model", None)
+    monkeypatch.setattr(api, "_tokenizer", None)
+    monkeypatch.setattr(api, "_last_load_attempt", 0.0)
+    monkeypatch.setattr(api.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(api, "_load", lambda: attempts.append(clock[0]))
+
+    api._ensure_loaded()
+    api._ensure_loaded()
+    assert attempts == [100.0]
+
+    clock[0] = 131.0
+    api._ensure_loaded()
+    assert attempts == [100.0, 131.0]
