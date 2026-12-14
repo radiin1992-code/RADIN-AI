@@ -99,6 +99,10 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
             raise ValueError("Resume checkpoint task or model configuration does not match")
         if saved.get("corpus_sha256") != corpus_hash:
             raise ValueError("SFT dataset changed; resume requires the exact original dataset")
+        vocab_path = Path(output_path).with_suffix(".vocab.json")
+        expected_tokenizer_hash = saved.get("tokenizer_sha256")
+        if expected_tokenizer_hash and hashlib.sha256(vocab_path.read_bytes()).hexdigest() != expected_tokenizer_hash:
+            raise ValueError("Tokenizer file does not match the saved SFT checkpoint")
         model.load_state_dict(saved["state_dict"])
         if "optimizer_state" in saved:
             optimizer.load_state_dict(saved["optimizer_state"])
@@ -153,14 +157,17 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
     temporary = out.with_name(out.name + ".tmp")
     if init_checkpoint:
         initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest()
-    tokenizer.save(out.with_suffix(".vocab.json"))
+    vocab_path = out.with_suffix(".vocab.json")
+    tokenizer.save(vocab_path)
+    tokenizer_hash = hashlib.sha256(vocab_path.read_bytes()).hexdigest()
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": final_step,
                 "python_rng_state": random.getstate(),
                 "torch_rng_state": torch.get_rng_state(),
                 "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
                 "task": "instruction_sft", "corpus_sha256": corpus_hash,
-                "initial_checkpoint_sha256": initial_hash}, temporary)
+                "initial_checkpoint_sha256": initial_hash,
+                "tokenizer_sha256": tokenizer_hash}, temporary)
     temporary.replace(out)
     print(f"Saved SFT checkpoint: {out}")
     print(f"Device: {device}")
