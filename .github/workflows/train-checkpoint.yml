@@ -92,7 +92,7 @@ jobs:
       - name: Instruction fine-tune
         env:
           STEPS: ${{ inputs.sft_steps || '200' }}
-          DATASET_PATH: ${{ inputs.dataset_path }}
+          DATASET_PATH: ${{ inputs.dataset_path || 'data/curated.jsonl' }}
         run: |
           python -m radin_ai.sft --data "$DATASET_PATH" --out checkpoints/radin.pt --steps "$STEPS" --context 512 --batch-size 4 --width 64 --heads 4 --layers 2 --init-checkpoint checkpoints/radin-base.pt
       - name: Verify checkpoint and tokenizer pair
