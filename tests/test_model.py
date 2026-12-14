@@ -113,3 +113,29 @@ def test_generation_rejects_invalid_sampling_settings():
         model.generate(prompt, temperature=float("nan"))
     with pytest.raises(ValueError, match="top_k"):
         model.generate(prompt, top_k=0)
+
+
+def test_pretraining_refuses_to_overwrite_existing_checkpoint(tmp_path):
+    import pytest
+    from radin_ai.train import train
+
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("A small training corpus with enough repeated text. " * 12,
+                      encoding="utf-8")
+    checkpoint = tmp_path / "existing.pt"
+    checkpoint.write_bytes(b"preserve this checkpoint")
+    with pytest.raises(FileExistsError, match="already exists"):
+        train(str(corpus), str(checkpoint), steps=1, context=8,
+              batch_size=1, width=8, heads=2, layers=1)
+    assert checkpoint.read_bytes() == b"preserve this checkpoint"
+
+
+def test_pretraining_rejects_non_finite_learning_rate(tmp_path):
+    import pytest
+    from radin_ai.train import train
+
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("A small training corpus with enough repeated text. " * 12,
+                      encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid training settings"):
+        train(str(corpus), str(tmp_path / "model.pt"), learning_rate=float("nan"))
