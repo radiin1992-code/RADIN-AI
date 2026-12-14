@@ -116,7 +116,7 @@ def build_project_context(root: str | Path, query: str, max_files: int = 8,
 def propose_file_change(root: str | Path, relative_path: str, new_text: str,
                         max_bytes: int = 200_000) -> str:
     """Create a review-only diff for an existing supported project file."""
-    if "\\x00" in new_text:
+    if "\x00" in new_text:
         raise ValueError("New file content cannot contain NUL bytes")
     if len(new_text.encode("utf-8")) > max_bytes:
         raise ValueError("Proposed file exceeds the configured size limit")
