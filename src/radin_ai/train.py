@@ -71,6 +71,10 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
             optimizer.load_state_dict(saved["optimizer_state"])
         start_step = int(saved.get("step", 0))
         tokenizer = load_tokenizer(vocab_path)
+        if "torch_rng_state" in saved:
+            torch.set_rng_state(saved["torch_rng_state"].cpu())
+        if torch.cuda.is_available() and saved.get("cuda_rng_states"):
+            torch.cuda.set_rng_state_all(saved["cuda_rng_states"])
         if tokenizer.kind != tokenizer_kind:
             raise ValueError("Tokenizer type differs from saved checkpoint")
         if tokenizer_kind == "char" and tokenizer.vocabulary != CharTokenizer.from_text(text).vocabulary:
@@ -112,11 +116,13 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
                   f"val_loss={metrics['validation']:.4f}")
 
     temporary_checkpoint = out.with_name(out.name + ".tmp")
+    tokenizer.save(vocab_path)
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed,
+                "torch_rng_state": torch.get_rng_state(),
+                "cuda_rng_states": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
                 "corpus_sha256": corpus_fingerprint(text)}, temporary_checkpoint)
     temporary_checkpoint.replace(out)
-    tokenizer.save(vocab_path)
     print(f"Saved checkpoint: {out}")
     print(f"Saved vocabulary: {vocab_path}")
     print(f"Device: {device}")
