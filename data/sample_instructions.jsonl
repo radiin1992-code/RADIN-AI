@@ -1,0 +1,5 @@
+{"prompt":"Write a Python function named add that returns the sum of two numbers.","completion":"def add(a, b):\n    return a + b","source":"original RADIN AI smoke-test example","license":"MIT"}
+{"prompt":"Write a Python function named is_even that returns True when an integer is even.","completion":"def is_even(value):\n    return value % 2 == 0","source":"original RADIN AI smoke-test example","license":"MIT"}
+{"prompt":"Write a Python function named greet that returns Hello followed by a name.","completion":"def greet(name):\n    return f\"Hello, {name}\"","source":"original RADIN AI smoke-test example","license":"MIT"}
+{"prompt":"Write a Python function named maximum that returns the larger of two values.","completion":"def maximum(a, b):\n    return a if a > b else b","source":"original RADIN AI smoke-test example","license":"MIT"}
+{"prompt":"Write a Python function named count_items that returns the number of items in a list.","completion":"def count_items(items):\n    return len(items)","source":"original RADIN AI smoke-test example","license":"MIT"}
