@@ -6,7 +6,7 @@
 - Architecture: decoder-only Transformer implemented in PyTorch
 - Tokenization: UTF-8 byte tokenizer (256 tokens) for the current supported SFT path
 - Training: local next-token pretraining and supervised instruction fine-tuning
-- Inference: local checkpoint loading; no hosted inference API is called
+- Inference: checkpoint loaded by the RADIN FastAPI service; the Android client sends chat requests to the user-configured RADIN host, not to a third-party model provider
 - Status: experimental research prototype
 
 ## Intended use
@@ -43,9 +43,11 @@ No claim of parity with Claude, GPT, or other frontier systems is made. No verif
 
 ## Privacy and runtime
 
-The included inference path loads local checkpoints and does not call an external model API. Users remain responsible for the software environment and for protecting local files. Project inspection intentionally excludes common secret paths.
+The inference service loads the model checkpoint locally on the host. The Android app transmits messages and supplied conversation history to the HTTPS RADIN API URL configured by the user; this is not an end-to-end local-on-device model. The API can retrieve the pinned experimental release from the public RADIN GitHub repository and verifies checkpoint and tokenizer hashes before loading. Users should not send secrets or sensitive personal information to an experimental service. Project inspection intentionally excludes common secret paths.
 
 ## Release requirements
+
+The automated training workflow publishes a prerelease named `radin-experimental` after checkpoint verification. It is an experimental artifact, not a production release.
 
 Before any production claim, publish:
 1. exact model configuration and training recipe;
