@@ -15,6 +15,7 @@ An independent, local-first AI coding-assistant research project. Runtime infere
 - JSONL dataset validation for provenance, allowlisted licenses, duplicates, malformed records, and common exposed-secret patterns.
 - Corpus export with a companion source/license/hash manifest.
 - Read-only project file inventory, ranked source search, bounded context retrieval, and review-only diff proposals, with traversal, symlink, secret-path, and size-limit protections.
+- Conservative static Python security review for dynamic execution, risky subprocess calls, unsafe deserialization, YAML loading, syntax errors, and credential-shaped strings.
 - GitHub Actions test workflow.
 
 ## Quick start
@@ -86,10 +87,11 @@ Project access excludes common secret filenames (including environment files), g
 ```bash
 radin project files --root /path/to/project
 radin project context --root /path/to/project --query "authentication login session"
+radin project review --root /path/to/project
 radin project diff --root /path/to/project --path src/app.py --replacement /tmp/app.py
 ```
 
-Project inventory, search, context retrieval, and diff generation are read-only. The separate apply command can replace one existing text file only after explicit confirmation and a matching SHA-256 review hash. It creates a backup and never executes project commands.
+The static review is a heuristic, not a proof of safety; it can miss vulnerabilities and may report false positives. Project inventory, search, context retrieval, review, and diff generation are read-only. The separate apply command can replace one existing text file only after explicit confirmation and a matching SHA-256 review hash. It creates a backup and never executes project commands.
 
 To apply a reviewed replacement, first inspect the diff and compute the current file hash:
 
