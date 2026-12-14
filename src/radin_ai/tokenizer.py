@@ -7,6 +7,8 @@ class CharTokenizer:
     """Legacy Unicode-character tokenizer."""
     kind = "char"
     def __init__(self, vocabulary: list[str]):
+        if not isinstance(vocabulary, list) or not vocabulary or any(not isinstance(token, str) or not token for token in vocabulary):
+            raise ValueError("Vocabulary must be a non-empty list of non-empty strings")
         if len(set(vocabulary)) != len(vocabulary):
             raise ValueError("Vocabulary entries must be unique")
         self.vocabulary = vocabulary
@@ -23,7 +25,9 @@ class CharTokenizer:
     def encode(self, text: str) -> list[int]:
         return [self.stoi.get(char, self.unk_id) for char in text]
     def decode(self, ids: list[int]) -> str:
-        return "".join(self.vocabulary[i] for i in ids if 0 <= i < len(self.vocabulary))
+        if any(not isinstance(i, int) or isinstance(i, bool) or i < 0 or i >= len(self.vocabulary) for i in ids):
+            raise ValueError("Token ID is outside the character vocabulary")
+        return "".join(self.vocabulary[i] for i in ids)
     def save(self, path: str | Path) -> None:
         target = Path(path)
         temporary = target.with_name(target.name + ".tmp")
@@ -45,8 +49,11 @@ class ByteTokenizer:
         temporary.replace(target)
 
 def load_tokenizer(path: str | Path):
-    raw = json.loads(Path(path).read_text(encoding="utf-8"))
-    if isinstance(raw, dict) and raw.get("type") == "byte":
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError(f"Invalid tokenizer file: {exc}") from exc
+    if isinstance(raw, dict) and raw.get("type") == "byte" and raw.get("vocab_size") == 256:
         return ByteTokenizer()
     if isinstance(raw, list):
         return CharTokenizer(raw)
