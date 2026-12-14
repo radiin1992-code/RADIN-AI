@@ -8,7 +8,8 @@ from __future__ import annotations
 import difflib
 from pathlib import Path
 
-IGNORED = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache"}
+IGNORED = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", "dist", "build", "checkpoints"}
+SECRET_NAMES = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519", "credentials.json", "secrets.json"}
 TEXT_SUFFIXES = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".json",
     ".md", ".txt", ".toml", ".yaml", ".yml", ".sh", ".lua", ".rs",
@@ -18,12 +19,21 @@ TEXT_SUFFIXES = {
 
 def list_project_files(root: str | Path, limit: int = 300) -> list[str]:
     """List supported text files beneath root without traversing common bulky dirs."""
+    if limit < 1:
+        raise ValueError("limit must be positive")
     base = Path(root).resolve()
+    if not base.is_dir():
+        raise NotADirectoryError(base)
     found: list[str] = []
     for path in sorted(base.rglob("*")):
         if any(part in IGNORED for part in path.relative_to(base).parts):
             continue
+        if path.name in SECRET_NAMES or any(path.name.startswith(name + ".") for name in (".env", "id_rsa", "id_ed25519")):
+            continue
         if path.is_file() and path.suffix.lower() in TEXT_SUFFIXES:
+            resolved = path.resolve()
+            if resolved != base and base not in resolved.parents:
+                continue
             found.append(path.relative_to(base).as_posix())
             if len(found) >= limit:
                 break
@@ -32,6 +42,8 @@ def list_project_files(root: str | Path, limit: int = 300) -> list[str]:
 
 def read_project_file(root: str | Path, relative_path: str, max_bytes: int = 200_000) -> str:
     """Read a project text file while preventing path traversal and oversized reads."""
+    if max_bytes < 0:
+        raise ValueError("max_bytes cannot be negative")
     base = Path(root).resolve()
     target = (base / relative_path).resolve()
     if target != base and base not in target.parents:
