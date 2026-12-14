@@ -19,6 +19,7 @@ radin = "radin_ai.cli:main"
 radin-eval = "radin_ai.evaluate:main"
 radin-data = "radin_ai.dataset:main"
 radin-sft = "radin_ai.sft:main"
+radin-bench = "radin_ai.benchmark:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
