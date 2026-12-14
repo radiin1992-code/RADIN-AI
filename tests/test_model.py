@@ -139,3 +139,31 @@ def test_pretraining_rejects_non_finite_learning_rate(tmp_path):
                       encoding="utf-8")
     with pytest.raises(ValueError, match="Invalid training settings"):
         train(str(corpus), str(tmp_path / "model.pt"), learning_rate=float("nan"))
+
+
+def test_character_tokenizer_rejects_invalid_vocabulary_and_ids(tmp_path):
+    import pytest
+    from radin_ai.tokenizer import CharTokenizer, load_tokenizer
+
+    with pytest.raises(ValueError, match="non-empty"):
+        CharTokenizer([])
+    with pytest.raises(ValueError, match="unique"):
+        CharTokenizer(["a", "a"])
+    tokenizer = CharTokenizer(["a", "b"])
+    with pytest.raises(ValueError, match="outside"):
+        tokenizer.decode([2])
+    malformed = tmp_path / "broken.json"
+    malformed.write_text("{broken", encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid tokenizer"):
+        load_tokenizer(malformed)
+
+
+def test_byte_tokenizer_loader_checks_declared_vocabulary_size(tmp_path):
+    import json
+    import pytest
+    from radin_ai.tokenizer import load_tokenizer
+
+    path = tmp_path / "vocab.json"
+    path.write_text(json.dumps({"type": "byte", "vocab_size": 12}), encoding="utf-8")
+    with pytest.raises(ValueError, match="Unsupported"):
+        load_tokenizer(path)
