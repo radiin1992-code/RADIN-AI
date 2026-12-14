@@ -52,6 +52,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         raise ValueError("Invalid SFT training settings")
     if resume and init_checkpoint:
         raise ValueError("Choose either --resume or --init-checkpoint, not both")
+    if init_checkpoint and Path(init_checkpoint).resolve() == Path(output_path).resolve():
+        raise ValueError("SFT output must not overwrite the pretrained input checkpoint")
     report = validate_jsonl(data_path)
     if report["errors"]:
         raise ValueError("Dataset rejected: " + "; ".join(report["errors"][:8]))
@@ -61,6 +63,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
 
     random.seed(seed)
     torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
     random.shuffle(records)
     split = max(1, int(len(records) * 0.9))
     split = min(split, len(records) - 1)
