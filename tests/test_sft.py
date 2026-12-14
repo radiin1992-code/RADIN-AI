@@ -30,7 +30,7 @@ def test_sft_training_smoke_saves_loadable_checkpoint(tmp_path):
         for i in range(4)
     ]
     dataset = tmp_path / "train.jsonl"
-    dataset.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n", encoding="utf-8")
+    dataset.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     checkpoint = tmp_path / "tiny-sft.pt"
     train_sft(str(dataset), str(checkpoint), steps=1, context=96, batch_size=1,
               width=8, heads=2, layers=1, learning_rate=1e-3)
