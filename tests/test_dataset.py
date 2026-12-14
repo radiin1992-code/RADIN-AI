@@ -79,3 +79,15 @@ def test_corpus_builder_refuses_to_overwrite_source_dataset(tmp_path):
     with pytest.raises(ValueError, match="must not overwrite"):
         build_corpus(source, source)
     assert json.loads(source.read_text(encoding="utf-8"))["prompt"] == "hello"
+
+
+
+def test_dataset_validator_scans_provenance_fields_for_secrets(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "hello", "completion": "world",
+           "source": "token ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+           "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    report = validate_jsonl(source)
+    assert report["accepted"] == []
+    assert "possible secret" in report["errors"][0]
