@@ -50,6 +50,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
               init_checkpoint: str | None = None, resume: bool = False):
     if steps < 1 or context < 16 or batch_size < 1 or learning_rate <= 0:
         raise ValueError("Invalid SFT training settings")
+    if resume and init_checkpoint:
+        raise ValueError("Choose either --resume or --init-checkpoint, not both")
     report = validate_jsonl(data_path)
     if report["errors"]:
         raise ValueError("Dataset rejected: " + "; ".join(report["errors"][:8]))
@@ -80,9 +82,8 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
     corpus_hash = hashlib.sha256(Path(data_path).read_bytes()).hexdigest()
     start_step = 0
+    initial_hash = None
     if resume:
-        if init_checkpoint:
-            raise ValueError("Choose either --resume or --init-checkpoint, not both")
         if not Path(output_path).is_file():
             raise FileNotFoundError("Cannot resume: SFT checkpoint does not exist")
         saved = torch.load(output_path, map_location=device, weights_only=True)
@@ -94,8 +95,7 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         if "optimizer_state" in saved:
             optimizer.load_state_dict(saved["optimizer_state"])
         start_step = int(saved.get("step", 0))
-    elif init_checkpoint is None:
-        pass
+        initial_hash = saved.get("initial_checkpoint_sha256")
 
     def sample_batch(pool):
         chosen = random.choices(pool, k=batch_size)
@@ -131,13 +131,14 @@ def train_sft(data_path: str, output_path: str, steps: int = 1000, context: int 
         optimizer.step()
         if step == start_step + 1 or step % 50 == 0 or step == final_step:
             metrics = estimate_loss()
-            print(f"step {step}/{steps} train_loss={metrics['train']:.4f} "
+            print(f"step {step}/{final_step} train_loss={metrics['train']:.4f} "
                   f"val_loss={metrics['validation']:.4f}")
 
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     temporary = out.with_name(out.name + ".tmp")
-    initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest() if init_checkpoint else None
+    if init_checkpoint:
+        initial_hash = hashlib.sha256(Path(init_checkpoint).read_bytes()).hexdigest()
     torch.save({"config": model.config, "state_dict": model.state_dict(),
                 "optimizer_state": optimizer.state_dict(), "step": final_step,
                 "task": "instruction_sft", "corpus_sha256": corpus_hash,
