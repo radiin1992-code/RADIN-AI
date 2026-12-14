@@ -16,6 +16,8 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 radin = "radin_ai.cli:main"
+radin-eval = "radin_ai.evaluate:main"
+radin-data = "radin_ai.dataset:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
