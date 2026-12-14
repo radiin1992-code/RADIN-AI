@@ -91,3 +91,21 @@ def test_dataset_validator_scans_provenance_fields_for_secrets(tmp_path):
     report = validate_jsonl(source)
     assert report["accepted"] == []
     assert "possible secret" in report["errors"][0]
+
+
+
+def test_corpus_builder_does_not_touch_predictable_tmp_files(tmp_path):
+    source = tmp_path / "records.jsonl"
+    row = {"prompt": "hello", "completion": "world",
+           "source": "self-written", "license": "MIT"}
+    source.write_text(json.dumps(row), encoding="utf-8")
+    target = tmp_path / "corpus.txt"
+    old_output_tmp = tmp_path / "corpus.txt.tmp"
+    old_manifest_tmp = tmp_path / "corpus.txt.manifest.json.tmp"
+    old_output_tmp.write_text("preserve output temp", encoding="utf-8")
+    old_manifest_tmp.write_text("preserve manifest temp", encoding="utf-8")
+
+    build_corpus(source, target)
+
+    assert old_output_tmp.read_text(encoding="utf-8") == "preserve output temp"
+    assert old_manifest_tmp.read_text(encoding="utf-8") == "preserve manifest temp"
