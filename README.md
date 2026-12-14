@@ -9,7 +9,7 @@ An independent, local-first AI coding-assistant research project. Runtime infere
 - Decoder-only Transformer implemented in PyTorch, with causal attention and top-k sampling.
 - UTF-8 byte tokenizer (default) and legacy character tokenizer.
 - Configurable training, train/validation loss reporting, checkpoint resume, and corpus fingerprint checks.
-- Local checkpoint inference through a terminal chat command.
+- Local checkpoint inference through a multi-turn terminal chat using the instruction fine-tuning prompt format, bounded conversation history, and clear/exit commands.
 - Checkpoint evaluation using loss and perplexity.
 - Local JSONL prompt/reference generation benchmark with saved, explicitly limited exact-match reports.
 - JSONL dataset validation for provenance, allowlisted licenses, duplicates, malformed records, and common exposed-secret patterns.
@@ -27,7 +27,7 @@ python -m venv .venv
 # Activate the environment, then:
 pip install -e ".[dev]"
 python -m radin_ai.train --text data/sample_corpus.txt --out checkpoints/radin.pt --steps 300
-radin chat --checkpoint checkpoints/radin.pt
+radin chat --checkpoint checkpoints/radin.pt --max-new-tokens 160 --temperature 0.8
 pytest
 ```
 
