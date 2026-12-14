@@ -5,6 +5,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --upgrade pip \
     && pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.1" \
+    && pip install "numpy>=1.26,<3" \
     && pip install "fastapi>=0.115" "uvicorn[standard]>=0.30" \
     && pip install -e . --no-deps
 EXPOSE 10000
