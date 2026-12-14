@@ -134,3 +134,57 @@ def propose_file_change(root: str | Path, relative_path: str, new_text: str,
         raise ValueError("Proposed file exceeds the configured size limit")
     old_text = read_project_file(root, relative_path, max_bytes=max_bytes)
     return propose_patch(relative_path, old_text, new_text)
+
+
+
+def apply_file_change(root: str | Path, relative_path: str, new_text: str,
+                      expected_sha256: str, confirmed: bool = False,
+                      max_bytes: int = 200_000) -> dict:
+    """Apply one reviewed replacement only after explicit confirmation and hash check.
+
+    A content-addressed backup is written before the atomic replacement. No commands
+    are executed and no new files are created by this operation.
+    """
+    import hashlib
+    import os
+
+    if not confirmed:
+        raise PermissionError("Explicit confirmation is required to apply a file change")
+    if len(expected_sha256) != 64 or any(ch not in "0123456789abcdef" for ch in expected_sha256.lower()):
+        raise ValueError("expected_sha256 must be a 64-character hexadecimal SHA-256")
+    if "\x00" in new_text:
+        raise ValueError("New file content cannot contain NUL bytes")
+    encoded = new_text.encode("utf-8")
+    if len(encoded) > max_bytes:
+        raise ValueError("Proposed file exceeds the configured size limit")
+
+    base = Path(root).resolve()
+    target = (base / relative_path).resolve()
+    if target == base or base not in target.parents:
+        raise ValueError("Path must stay inside the project directory")
+    if target.suffix.lower() not in TEXT_SUFFIXES or not target.is_file():
+        raise ValueError("Target must be an existing supported text file")
+    current = target.read_bytes()
+    actual_hash = hashlib.sha256(current).hexdigest()
+    if actual_hash != expected_sha256.lower():
+        raise RuntimeError("File changed since review; refusing to overwrite it")
+    backup_root = base / ".radin-backups"
+    backup_root.mkdir(exist_ok=True)
+    backup_name = hashlib.sha256(relative_path.encode("utf-8")).hexdigest()[:16] + "." + actual_hash[:16] + ".bak"
+    backup = backup_root / backup_name
+    if not backup.exists():
+        backup.write_bytes(current)
+
+    temporary = target.with_name(target.name + ".radin-tmp")
+    try:
+        temporary.write_bytes(encoded)
+        os.replace(temporary, target)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return {
+        "path": relative_path,
+        "backup": backup.relative_to(base).as_posix(),
+        "previous_sha256": actual_hash,
+        "new_sha256": hashlib.sha256(encoded).hexdigest(),
+    }
