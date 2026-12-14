@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import random
 from pathlib import Path
 
@@ -11,6 +12,10 @@ import torch.nn.functional as F
 
 from .model import TinyTransformer
 from .tokenizer import ByteTokenizer, CharTokenizer, load_tokenizer
+
+
+def corpus_fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
 def train(text_path: str, output_path: str, steps: int = 300, context: int = 128,
@@ -52,6 +57,8 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
         saved = torch.load(out, map_location=device, weights_only=True)
         if saved["config"] != config:
             raise ValueError("Resume configuration differs from saved checkpoint")
+        if saved.get("corpus_sha256") != corpus_fingerprint(text):
+            raise ValueError("Training corpus changed; resume requires the exact original corpus")
         model.load_state_dict(saved["state_dict"])
         if "optimizer_state" in saved:
             optimizer.load_state_dict(saved["optimizer_state"])
@@ -98,7 +105,8 @@ def train(text_path: str, output_path: str, steps: int = 300, context: int = 128
                   f"val_loss={metrics['validation']:.4f}")
 
     torch.save({"config": model.config, "state_dict": model.state_dict(),
-                "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed}, out)
+                "optimizer_state": optimizer.state_dict(), "step": final_step, "seed": seed,
+                "corpus_sha256": corpus_fingerprint(text)}, out)
     tokenizer.save(vocab_path)
     print(f"Saved checkpoint: {out}")
     print(f"Saved vocabulary: {vocab_path}")
