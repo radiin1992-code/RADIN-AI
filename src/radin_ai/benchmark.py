@@ -20,8 +20,9 @@ def normalize_answer(value: str) -> str:
 @torch.no_grad()
 def run_benchmark(checkpoint: str, dataset_path: str, max_new_tokens: int = 128,
                   temperature: float = 0.0, report_path: str | None = None) -> dict:
-    if max_new_tokens < 1 or not math.isfinite(temperature) or temperature < 0:
-        raise ValueError("max_new_tokens must be positive and temperature finite and non-negative")
+    if (not isinstance(max_new_tokens, int) or isinstance(max_new_tokens, bool)
+            or max_new_tokens < 1 or not math.isfinite(temperature) or temperature < 0):
+        raise ValueError("max_new_tokens must be a positive integer and temperature finite and non-negative")
     records = []
     for line_no, line in enumerate(Path(dataset_path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
@@ -83,7 +84,7 @@ def run_benchmark(checkpoint: str, dataset_path: str, max_new_tokens: int = 128,
         temporary = Path(temporary_name)
         try:
             temporary.write_text(rendered + "\n", encoding="utf-8")
-            temporary.replace(target)
+            os.link(temporary, target)
         finally:
             temporary.unlink(missing_ok=True)
     return report
