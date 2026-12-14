@@ -49,3 +49,11 @@ def test_generation_rejects_empty_prompt():
         assert "non-empty" in str(error)
     else:
         raise AssertionError("Expected empty prompt to be rejected")
+
+
+def test_byte_tokenizer_round_trip_for_unicode_and_code():
+    from radin_ai.tokenizer import ByteTokenizer
+    sample = "def سلام(x):\n    return x + 1"
+    tokenizer = ByteTokenizer()
+    assert tokenizer.decode(tokenizer.encode(sample)) == sample
+    assert len(tokenizer.vocabulary) == 256
