@@ -82,3 +82,18 @@ def test_corpus_fingerprint_changes_when_training_text_changes():
     from radin_ai.train import corpus_fingerprint
     assert corpus_fingerprint("same") == corpus_fingerprint("same")
     assert corpus_fingerprint("same") != corpus_fingerprint("changed")
+
+
+def test_tokenizer_save_load_supports_both_formats(tmp_path):
+    from radin_ai.tokenizer import ByteTokenizer, load_tokenizer
+
+    char_path = tmp_path / "char.json"
+    char = CharTokenizer.from_text("sample")
+    char.save(char_path)
+    assert load_tokenizer(char_path).decode(char.encode("sample")) == "sample"
+
+    byte_path = tmp_path / "byte.json"
+    byte = ByteTokenizer()
+    byte.save(byte_path)
+    loaded = load_tokenizer(byte_path)
+    assert loaded.decode(loaded.encode("سلام")) == "سلام"
