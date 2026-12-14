@@ -18,7 +18,7 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var status: TextView
     private val history = JSONArray()
-    private val apiBase = "https://radin-ai-api.onrender.com"
+    private val apiBase = "https://radin-ai-api-aebt.onrender.com"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
