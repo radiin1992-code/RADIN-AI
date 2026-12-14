@@ -132,7 +132,7 @@ The Android client lives in `android/` and talks to the hosted HTTP API. The API
 RADIN_CHECKPOINT=/absolute/path/to/trained-checkpoint.pt uvicorn radin_ai.api:app --host 0.0.0.0 --port 10000
 ```
 
-The checkpoint must be trained first and its matching `.vocab.json` sidecar must be present. Without a trained checkpoint, `/health` reports `setup_required` and `/chat` returns HTTP 503; the app does not pretend an untrained model is intelligent. Configure `RADIN_CHECKPOINT` to a persistent file path on the host. The Android app currently targets the Render service URL in `MainActivity.kt`; update `apiBase` if deploying elsewhere.
+The checkpoint must be trained first and its matching `.vocab.json` sidecar must be present. Without a trained checkpoint, `/health` reports `setup_required` and `/chat` returns HTTP 503; the app does not pretend an untrained model is intelligent. Configure `RADIN_CHECKPOINT` to a persistent file path on the host. The Android app is configured for the planned Render service URL in `MainActivity.kt`; update `apiBase` if deploying elsewhere. The Render Blueprint is only planned and must be approved before a service exists.
 
 A debug APK is built by the **Android APK** GitHub Actions workflow. Open the latest successful workflow run, then download the `RADIN-AI-debug-apk` artifact. Artifacts expire after 14 days. This is a debug build, not a Play Store release.
 
