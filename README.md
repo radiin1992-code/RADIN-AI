@@ -26,12 +26,12 @@ Requires Python 3.10+ and PyTorch 2.1+.
 python -m venv .venv
 # Activate the environment, then:
 pip install -e ".[dev]"
-python -m radin_ai.train --text data/sample_corpus.txt --out checkpoints/radin.pt --steps 300
-radin chat --checkpoint checkpoints/radin.pt --max-new-tokens 160 --temperature 0.8
+radin-sft --data data/sample_instructions.jsonl --out checkpoints/radin-sft.pt --steps 20 --context 128 --width 32 --heads 4 --layers 2
+radin chat --checkpoint checkpoints/radin-sft.pt --max-new-tokens 160 --temperature 0.8
 pytest
 ```
 
-The sample corpus and five original instruction examples only smoke-test the training pipeline. They do not create a capable assistant. The base language-model checkpoint is not instruction-tuned; use an SFT checkpoint for the chat prompt format.
+The sample corpus and five original instruction examples only smoke-test the training pipeline. They do not create a capable assistant. The quick-start SFT settings are deliberately tiny so they can be tested on a CPU; they are not useful model training settings.
 
 ## Training and evaluation
 
