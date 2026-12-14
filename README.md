@@ -79,6 +79,8 @@ radin-bench --checkpoint checkpoints/coding.pt --data data/benchmark.jsonl --max
 
 The current metric is strict normalized exact match. It is intentionally not presented as a semantic correctness score; meaningful coding evaluation must also run generated patches against hidden tests in a sandbox.
 
+Project access excludes common secret filenames (including environment files), generated folders, and symlinks escaping the project root. Direct reads and patch writes reject sensitive paths; patch application also rejects symbolic-link targets.
+
 ## Local project inspection
 
 ```bash
