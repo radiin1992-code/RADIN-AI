@@ -51,3 +51,35 @@ def test_benchmark_rejects_non_finite_temperature(tmp_path):
                     encoding="utf-8")
     with pytest.raises(ValueError, match="finite"):
         run_benchmark("unused.pt", str(data), temperature=float("nan"))
+
+
+
+def test_benchmark_report_refuses_to_overwrite_dataset(tmp_path):
+    data = tmp_path / "bench.jsonl"
+    data.write_text(json.dumps({"prompt": "hello", "reference": "world"}) + "\n",
+                    encoding="utf-8")
+    original = data.read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="checkpoint or dataset"):
+        run_benchmark("unused.pt", str(data), report_path=str(data))
+    assert data.read_text(encoding="utf-8") == original
+
+
+def test_benchmark_report_refuses_to_overwrite_existing_file(tmp_path, monkeypatch):
+    import radin_ai.benchmark as benchmark
+
+    data = tmp_path / "bench.jsonl"
+    data.write_text(json.dumps({"prompt": "hello", "reference": "world"}) + "\n",
+                    encoding="utf-8")
+    target = tmp_path / "result.json"
+    target.write_text("keep this", encoding="utf-8")
+
+    class DummyModel:
+        def generate(self, prompt, **kwargs):
+            return torch.cat([prompt, torch.tensor([[1]], device=prompt.device)], dim=1)
+
+    import torch
+    from radin_ai.tokenizer import ByteTokenizer
+    monkeypatch.setattr(benchmark, "load_model", lambda *_: (DummyModel(), ByteTokenizer()))
+    with pytest.raises(FileExistsError, match="already exists"):
+        run_benchmark("unused.pt", str(data), max_new_tokens=1, report_path=str(target))
+    assert target.read_text(encoding="utf-8") == "keep this"
